@@ -1,0 +1,63 @@
+{
+  "name": "凋灵风暴",
+  "icon": "goety_storm:textures/gui/wither_storm_icon.png",
+  "category": "goety:supreme/forbidden",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "异界灾厄",
+      "text": "当你窥见了另一个方块世界的记载，才知晓那里曾发生过一场足以吞噬天地的浩劫。在那个平行宇宙中，有人异想天开，将拥有改写现实权能的命令方块嵌入凋灵躯体，本想创造一个受控的亡灵造物，却不料催生了这场失控的灭世灾厄。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "普通凋灵仅仅是下界催生的三首恶魔，而凋灵风暴，是命令方块扭曲权能与亡灵躯体融合诞生的畸变灾祸。它不再受凋灵原本的心智束缚，唯一的本能便是不断膨胀的吞噬欲望，将一切方块、生灵纳入自身，化为增殖躯体的秽污。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "翻阅跨越裂隙流传而来的残破记录，你目睹了它成长的全过程：起初只是一只畸形的凋灵，随着不断吞噬，身躯膨胀、增生出野兽般的触手与可怖的风暴，大地被它以牵引光束连根掀起，城池被撕碎吞入庞大的躯体之内。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "它不属于此方世界，是另一个宇宙诞生的亡灵畸变体，依托命令方块那近乎篡改世界规则的力量，拥有远超普通凋灵的恐怖潜力。寻常武器很难真正摧毁它，唯有破坏藏在躯体深处的命令方块核心，才能终结这场无止境的吞噬。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在你收集并通读了禁忌奥秘的卷轴，读懂异界流传的灾厄记载，并设法取得那传说中的命令方块后，你找到了复刻这头异界灾物的办法。但你清楚，这只天灾巨兽潜藏着难以掌控的风险，它的吞噬贪欲不会轻易满足，召唤它，便是为世界带来永恒的终结。"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "S",
+            "S",
+            "S"
+          ],
+          [
+            "G",
+            "F",
+            "G"
+          ],
+          [
+            "_",
+            "0",
+            "_"
+          ]
+        ],
+        "mapping": {
+          "S": "goety_supreme:astral_wither_skull",
+          "G": "goety_supreme:grave_soul_sand",
+          "F": "goety_storm:fake_command_block",
+          "0": "goety_supreme:grave_soul_sand"
+        }
+      },
+      "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "title": "降生",
+      "text": "已通读$(l)禁书卷轴$()的玩家手持$(l)活力核心$()右击结构中心，命令方块凋灵当场现身；等它吸够方块、长到完全体，就会蜕变成凋灵风暴本体。"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+# ---- 构建产物与运行目录 ----
+build/
+.gradle/
+run/
+logs/
+out/
+*.class
+*.log
+*.err
+gradle.pid
+opt/
+usr/
+
+# ---- 第三方模组本体（他人版权作品）----
+libs/
+
+# ---- 反编译参考 ----
+ref/
+
+# ---- 开发中间产物 ----
+.tmp/
+.tmp*/
+tmp_dec/
+tmp_chk/
+exports/
+export/
+preview/
+dist/
+*.zip
+
+# ---- 内部笔记 ----
+*.docx
+NOTES.md
+JVILLAGE_*.md
+JEROTES_*.md
+agent*.md
+DO_FIRST.md
+
+# ---- 操作系统杂项 ----
+.DS_Store
+Thumbs.db

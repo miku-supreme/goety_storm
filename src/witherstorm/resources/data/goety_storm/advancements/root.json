@@ -1,0 +1,22 @@
+{
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_storm:storm_core"
+    },
+    "title": {
+      "translate": "advancement.goety_storm.root.title"
+    },
+    "description": {
+      "translate": "advancement.goety_storm.root.description"
+    },
+    "background": "minecraft:textures/block/obsidian.png",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  }
+}

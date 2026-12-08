@@ -1,0 +1,7 @@
+{
+  "name": "Forbidden",
+  "description": "Records that reach past the bounds of this world: a calamity that drifted in from elsewhere, and the power that can rewrite reality itself.",
+  "icon": "goety:forbidden_scroll",
+  "parent": "goety:supreme",
+  "sortnum": 4
+}

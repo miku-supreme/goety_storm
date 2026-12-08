@@ -1,0 +1,7 @@
+{
+  "name": "禁忌",
+  "description": "越过此方世界界限的记载：异界流来的灾厄，以及那足以改写现实的伟力。",
+  "icon": "goety:forbidden_scroll",
+  "parent": "goety:supreme",
+  "sortnum": 4
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "goety_storm:item/carrier"
+  },
+  "overrides": [
+    { "predicate": { "goety_storm:carrying": 0.1 }, "model": "goety_storm:item/carrier_mob" },
+    { "predicate": { "goety_storm:carrying": 0.3 }, "model": "goety_storm:item/carrier_boss" },
+    { "predicate": { "goety_storm:carrying": 0.4 }, "model": "goety_storm:item/carrier_hero" },
+    { "predicate": { "goety_storm:carrying": 1.0 }, "model": "goety_storm:item/carrier_wither_storm" }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "witherstormthemeinitial": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormbeginningtheme",
+        "stream": true
+      }
+    ]
+  },
+  "witherstormtheme": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormtheme",
+        "stream": true
+      }
+    ]
+  },
+  "witherstormtheme2": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormthemedevourer",
+        "stream": true
+      }
+    ]
+  },
+  "witherstormtheme3": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormthemethunderstorm",
+        "stream": true
+      }
+    ]
+  },
+  "command_block_wither_hum": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/commandblockhum",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.commandblockhum"
+  },
+  "command_block_wither_spawn": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/commandblockwither",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.commandblockwitherspawn"
+  },
+  "command_block_wither_idle": {
+    "sounds": [
+      "goety_storm:witherstorm/commanblockwithertransitionidle1",
+      "goety_storm:witherstorm/commanblockwithertransitionidle2"
+    ],
+    "subtitle": "subtitles.commanblockwithertransitionidle"
+  },
+  "command_block_wither_grow": {
+    "sounds": [
+      "goety_storm:witherstorm/stormgrow"
+    ],
+    "subtitle": "subtitles.growingstorm"
+  },
+  "wither_storm_first_roar": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormfirstbellow"
+    ],
+    "subtitle": "subtitles.witherstorm.firstbellow"
+  },
+  "wither_storm_finish": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormfinished",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.witherstorm.finished"
+  },
+  "wither_storm_ambient": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormambient1",
+      "goety_storm:witherstorm/witherstormambient2",
+      "goety_storm:witherstorm/witherstormambient3",
+      "goety_storm:witherstorm/witherstormambient4",
+      "goety_storm:witherstorm/witherstormambient5",
+      "goety_storm:witherstorm/witherstormambient6",
+      "goety_storm:witherstorm/witherstormambient7",
+      "goety_storm:witherstorm/witherstormambient8",
+      "goety_storm:witherstorm/witherstormambient9",
+      "goety_storm:witherstorm/witherstormambient10",
+      "goety_storm:witherstorm/witherstormambient11",
+      "goety_storm:witherstorm/witherstormambient12",
+      "goety_storm:witherstorm/witherstormambient13",
+      "goety_storm:witherstorm/witherstormambient14",
+      "goety_storm:witherstorm/witherstormambient15",
+      "goety_storm:witherstorm/witherstormambient16"
+    ],
+    "subtitle": "subtitles.witherstorm.ambient"
+  },
+  "wither_storm_roar": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormroar1",
+      "goety_storm:witherstorm/witherstormroar2",
+      "goety_storm:witherstorm/witherstormroar3",
+      "goety_storm:witherstorm/witherstormroar4",
+      "goety_storm:witherstorm/witherstormroar5"
+    ],
+    "subtitle": "subtitles.witherstorm.roar"
+  },
+  "wither_storm_tentacle_whack": {
+    "sounds": [
+      "goety_storm:witherstorm/tenteclewhack"
+    ],
+    "subtitle": "subtitles.witherstorm.tentaclehit"
+  },
+  "wither_storm_fall": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormfall"
+    ],
+    "subtitle": "subtitles.witherstorm.fall"
+  },
+  "wither_storm_hurt": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormhurt1",
+      "goety_storm:witherstorm/witherstormhurt2",
+      "goety_storm:witherstorm/witherstormhurt3",
+      "goety_storm:witherstorm/witherstormhurt4"
+    ],
+    "subtitle": "subtitles.witherstorm.hurt"
+  },
+  "wither_storm_hurt_command_block": {
+    "sounds": [
+      "goety_storm:witherstorm/witherstormhurtcommandblock1",
+      "goety_storm:witherstorm/witherstormhurtcommandblock2"
+    ],
+    "subtitle": "subtitles.witherstorm.hurtcommandblock"
+  },
+  "wither_storm_death": {
+    "sounds": [
+      {
+        "name": "goety_storm:witherstorm/witherstormdeath",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.witherstorm.death"
+  },
+  "crush_flesh_heavy": {
+    "sounds": [
+      "goety_storm:hit/heavyhit1",
+      "goety_storm:hit/heavyhit2"
+    ],
+    "subtitle": "subtitles.hit.crush.flesh.heavy"
+  }
+}

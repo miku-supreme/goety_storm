@@ -1,0 +1,63 @@
+{
+  "name": "Wither Storm",
+  "icon": "goety_storm:textures/gui/wither_storm_icon.png",
+  "category": "goety:supreme/forbidden",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "A Calamity From Beyond",
+      "text": "Only after you glimpsed the records of another block-built world did you learn of the cataclysm that once devoured heaven and earth there. In that parallel universe, someone had the mad idea to embed a command block - a device able to rewrite reality itself - into a wither's body, hoping to create a controlled undead construct. Instead, they gave birth to this runaway, world-ending calamity."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "An ordinary wither is merely a three-headed demon spawned by the Nether. The Wither Storm, however, is an aberration born from the union of a command block's twisted authority and an undead body. Freed from the wither's original mind, its only instinct is an ever-swelling hunger to devour, drawing every block and every living thing into itself and turning them into the filth that grows its body."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Reading the broken records that drifted across the rift, you witnessed its entire growth: at first only a malformed wither, and then - as it fed - its body swelled and sprouted beast-like tentacles and a dreadful storm. The earth was torn up root and branch by its tractor beam, and cities were shredded and swallowed into its vast body."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It does not belong to this world. It is an undead aberration born of another universe, and through the command block's near-world-rewriting power it carries a terrifying potential far beyond any ordinary wither. Common weapons can hardly destroy it; only by breaking the command block core buried deep inside its body can this endless devouring be ended."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After you gathered and read through the scrolls of forbidden mysteries, understood the calamity recorded by another world, and managed to obtain the legendary command block, you found a way to recreate this alien disaster. Yet you know well that this apocalyptic beast hides a risk beyond control: its devouring greed is never easily sated, and to summon it is to bring everlasting doom upon the world."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "S",
+            "S",
+            "S"
+          ],
+          [
+            "G",
+            "F",
+            "G"
+          ],
+          [
+            "_",
+            "0",
+            "_"
+          ]
+        ],
+        "mapping": {
+          "S": "goety_supreme:astral_wither_skull",
+          "G": "goety_supreme:grave_soul_sand",
+          "F": "goety_storm:fake_command_block",
+          "0": "goety_supreme:grave_soul_sand"
+        }
+      },
+      "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Birth",
+      "text": "A player who has read the $(l)Forbidden Scroll$() can right-click the centre with an $(l)Animation Core$() to call the Command Block Wither forth; once it has fed on enough blocks and reached its final form, it will grow into the Wither Storm itself."
+    }
+  ]
+}

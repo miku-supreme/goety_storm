@@ -29,7 +29,10 @@ public final class WitherStormTentacleModel extends HierarchicalModel<WitherStor
     private final ModelPart tentecle_tip_2;
     private final ModelPart tentecle_tip_3;
 
+    private final StormTentacleMotion motion;
+
     public WitherStormTentacleModel(ModelPart root) {
+        this.motion = new StormTentacleMotion(root, false);
         this.root = root;
         this.tentecle_block = root.getChild("tentecle_block");
         this.tentecle_base_1 = this.tentecle_block.getChild("tentecle_base_1");
@@ -80,6 +83,10 @@ public final class WitherStormTentacleModel extends HierarchicalModel<WitherStor
     @Override
     public void setupAnim(WitherStormTentacleEntity storm, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {
+        if (storm.getJukeboxToDanceTo() == null) {
+            motion.apply(storm.getId(), storm.level().getGameTime() + (double)(ageInTicks-storm.tickCount));
+            return;
+        }
         this.tentecle_block.xRot = 1.575F;
         this.tentecle_base_1.yRot = (0.45F * Mth.sin(ageInTicks * 0.031200068F + 3.9F));
         this.tentecle_base_1.zRot = (0.5F * Mth.sin(ageInTicks * 0.04F + 3.9F));

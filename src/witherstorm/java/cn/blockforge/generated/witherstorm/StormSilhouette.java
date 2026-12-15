@@ -13,31 +13,24 @@ import net.minecraft.world.phys.Vec3;
 final class StormSilhouette {
     private static StormSilhouette cached;
     private final ModelPart core, body, tentacle, head;
+    private final StormTentacleMotion motion;
     StormSilhouette(ModelPart core, ModelPart body, ModelPart tentacle, ModelPart head) {
         this.core=core;
         this.body=body;
         this.tentacle=tentacle;
         this.head=head;
-        ModelPart bone = tentacle.getChild("tentecle_block");
-        bone.xRot = 1.575f;
-        for (String stage : new String[]{"base", "middle", "tip"}) {
-            for (int i=1; i<=(stage.equals("base") ? 4 : 3); ++i) {
-                bone=bone.getChild("tentecle_"+stage+"_"+i);
-                bone.xRot=stage.equals("base") ? 0.26f : -0.21f;
-                bone.zRot=0.1f;
-            }
-        }
+        motion=new StormTentacleMotion(tentacle,false);
     }
     static void clear() { cached=null; }
-    static void draw(MultiBufferSource buffers, PoseStack pose, StormHorizon.View v, Vec3 offset, float yaw, float fade) {
+    static void draw(MultiBufferSource buffers, PoseStack pose, StormHorizon.View v, Vec3 offset, float yaw, float fade, double time) {
         if (cached==null) {
             var models = Minecraft.getInstance().getEntityModels();
             cached=new StormSilhouette(models.bakeLayer(WitherStormModel.LAYER), models.bakeLayer(WitherStormBodyModel.LAYER),
                     models.bakeLayer(WitherStormTentacleModel.LAYER), models.bakeLayer(WitherStormHeadModel.LAYER));
         }
-        cached.emit(buffers.getBuffer(StormLayers.OUTLINE),pose,v,offset,yaw,fade);
+        cached.emit(buffers.getBuffer(StormLayers.OUTLINE),pose,v,offset,yaw,fade,time);
     }
-    void emit(VertexConsumer out, PoseStack pose, StormHorizon.View v, Vec3 offset, float yaw, float fade) {
+    void emit(VertexConsumer out, PoseStack pose, StormHorizon.View v, Vec3 offset, float yaw, float fade, double time) {
         pose.pushPose();
         float projection=(float)Math.min(1,16/offset.length());
         pose.scale(projection,projection,projection);
@@ -60,6 +53,7 @@ final class StormSilhouette {
             pose.popPose();
         }
         for(int i=0;i<5;i++) {
+            motion.apply(v.id()*31+i,time);
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(i*72));
             pose.translate(0,i%2==0?7:-4,0);

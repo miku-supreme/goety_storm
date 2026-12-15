@@ -166,7 +166,7 @@ public final class StormSky {
                 float far=1-smooth(((float)offset.length()/StormHorizon.RANGE-0.8f)/0.2f);
                 if (far>0 && offset.lengthSqr()>1) {
                     StormSilhouette.draw(SKY,pose,t.view,offset,
-                            Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fade*far);
+                            Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fade*far,world.getGameTime()+(double)partial);
                     if (live!=null) DRAWN.add(t.view.id());
                 }
             }
@@ -207,24 +207,50 @@ public final class StormSky {
         pose.translate(offset.x,offset.y,offset.z);
         for(int l=0;l<2;l++) {
             pose.pushPose();
-            float angle=((world.getGameTime()%24000)+partial)*Mth.TWO_PI/24000f;
-            pose.mulPose(Axis.YP.rotation(l==0 ? angle : 2*angle+1.4f));
+            double angle=((world.getGameTime()%24000)+(double)partial)*Math.PI*2/24000;
+            pose.mulPose(Axis.YP.rotation((float)(l==0 ? 5*angle : 9*angle+1.4)));
             float r=radius*(l==0 ? 1 : 0.77f);
             pose.scale(r,r,r);
             VertexConsumer out=SKY.getBuffer(StormLayers.CLOUDS[l]);
             int a=(int)(fade*(l==0?252:168)*(0.6f+0.4f*g));
             Matrix4f m=pose.last().pose();
-            for(int k=0;k<10;k++) for(int i=0;i<SEGMENTS;i++) {
-                cloudVertex(out,m,i,k,l,a);cloudVertex(out,m,i+1,k,l,a);
-                cloudVertex(out,m,i+1,k+1,l,a);cloudVertex(out,m,i,k+1,l,a);
-            }
+            emitCloud(out,m,l,a,angle);
             pose.popPose();
         }
         pose.popPose();
     }
-    private static void cloudVertex(VertexConsumer out,Matrix4f m,int i,int k,int l,int alpha) {
-        float r=k/10f,x=X[i]*r,z=Z[i]*r;
-        float h=-0.14f*(1-r)*(1-r)-l*0.045f;
-        out.vertex(m,x,h,z).color(255,255,255,alpha).uv(0.5f+x*0.5f,0.5f+z*0.5f).endVertex();
+    private static final int RINGS=24;
+    // 只采样一次共享顶点，末列直接复用首列；所有时间谐波均为整数倍，跨日不跳帧。
+    private static final float[] GRID=new float[(RINGS+1)*SEGMENTS*6];
+    static void emitCloud(VertexConsumer out,Matrix4f m,int layer,int alpha,double phase) {
+        for (int k=0;k<=RINGS;k++) {
+            double r=(double)k/RINGS, inner=1-r;
+            double wave=phase*(35+layer*8)+r*14;
+            double twist=inner*(.42*Math.sin(phase*12+layer)+.19*Math.sin(wave));
+            double uRadius=r+.15*r*inner*Math.sin(wave);
+            for (int i=0;i<SEGMENTS;i++) {
+                double a=i*(2*Math.PI/SEGMENTS);
+                double roll=.6*Math.sin(a*3+wave)+.4*Math.cos(a*7+r*9-phase*23+layer);
+                double rim=r*(1+.07*r*r*roll);
+                double uvAngle=a+twist+.04*r*roll;
+                int j=(k*SEGMENTS+i)*6;
+                GRID[j]=(float)(X[i]*rim);
+                GRID[j+1]=(float)(-.14*inner*inner-layer*.045+.027*r*roll+.013*Math.sin(wave));
+                GRID[j+2]=(float)(Z[i]*rim);
+                GRID[j+3]=(float)(.5+.5*uRadius*Math.cos(uvAngle));
+                GRID[j+4]=(float)(.5+.5*uRadius*Math.sin(uvAngle));
+                GRID[j+5]=(float)(alpha*(.86+.14*r*roll));
+            }
+        }
+        for(int k=0;k<RINGS;k++) for(int i=0;i<SEGMENTS;i++) {
+            int x=k*SEGMENTS+i, next=k*SEGMENTS+(i+1)%SEGMENTS;
+            cloudVertex(out,m,x);cloudVertex(out,m,next);
+            cloudVertex(out,m,next+SEGMENTS);cloudVertex(out,m,x+SEGMENTS);
+        }
+    }
+    private static void cloudVertex(VertexConsumer out,Matrix4f m,int index) {
+        int j=index*6;
+        out.vertex(m,GRID[j],GRID[j+1],GRID[j+2]).color(255,255,255,(int)GRID[j+5])
+                .uv(GRID[j+3],GRID[j+4]).endVertex();
     }
 }

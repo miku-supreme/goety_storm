@@ -44,7 +44,47 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     public WitherStormHeadEntity(EntityType<? extends WitherStormHeadEntity> type, Level level) {
         super(type, level);
+        this.lookControl = new BeamLookControl();
         this.xpReward = 500;
+    }
+
+    /** 远程攻击目标先运行，视线控制随后运行。只在此处确定本刻最终瞄准方向。 */
+    private final class BeamLookControl extends net.minecraft.world.entity.ai.control.LookControl {
+        private boolean tracking;
+
+        BeamLookControl() {
+            super(WitherStormHeadEntity.this);
+        }
+
+        @Override
+        public void tick() {
+            if (getRider() != null) {
+                this.lookAtCooldown = 0;
+                return; // 骑乘时仍由玩家直接控制。
+            }
+            LivingEntity target = mob.getTarget();
+            tracking = target != null && target.isAlive() && !mob.isInvisible() && !mob.isAlliedTo(target);
+            if (tracking) {
+                // 保留原头部的水平转速和远程攻击的俯仰转速，但从上一刻角度继续转。
+                setLookAt(target, 20.0F, 30.0F);
+            }
+            super.tick();
+        }
+
+        @Override
+        protected boolean resetXRotOnTick() {
+            return !tracking && super.resetXRotOnTick();
+        }
+
+        @Override
+        protected java.util.Optional<Float> getYRotD() {
+            // 目标穿过轴线时水平朝向没有稳定解，保持当前偏航，俯仰仍继续追踪。
+            if (tracking && Math.abs(wantedY - mob.getEyeY()) > BEAM_RADIUS
+                    && Math.hypot(wantedX - mob.getX(), wantedZ - mob.getZ()) < BEAM_RADIUS * 0.5) {
+                return java.util.Optional.empty();
+            }
+            return super.getYRotD();
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -163,9 +203,6 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 }
             }
             if (primary != null && primary.getHealth() > 0.0F) {
-                if (rider == null) {
-                    this.getLookControl().setLookAt(primary, 20.0F, 180.0F);
-                }
                 if (!(primary instanceof Mob mob) || !mob.isInvulnerable()) {
                     if (!StormBeamDamage.isBoss(primary)) {
                         MobEffectInstance wither = new MobEffectInstance(MobEffects.WITHER,

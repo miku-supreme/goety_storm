@@ -50,7 +50,8 @@ public final class StormBeam {
     static boolean visible(LivingEntity head, Frustum frustum) {
         if (head.isInvisible() || !head.isAlive()) return false;
         Vec3 eye = head.getEyePosition();
-        return frustum.isVisible(new AABB(eye, eye.add(head.getLookAngle().scale(140))).inflate(17));
+        Vec3 forward = Vec3.directionFromRotation(head.getXRot(), head.getYHeadRot());
+        return frustum.isVisible(new AABB(eye, eye.add(forward.scale(140))).inflate(17));
     }
 
     static void draw(PoseStack pose, MultiBufferSource buffers, LivingEntity head, float partial,

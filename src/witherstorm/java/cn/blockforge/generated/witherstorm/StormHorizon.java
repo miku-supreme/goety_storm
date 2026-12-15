@@ -94,12 +94,14 @@ public final class StormHorizon {
         if ((set == null || set.isEmpty()) && WATCHING.isEmpty()) return;
         for (ServerPlayer player : level.players()) {
             List<View> views = set == null ? List.of() : set.stream().filter(e -> e.level() == level && e.isAlive()
-                    && !e.isInvisible() && e.distanceToSqr(player) < RANGE * RANGE
+                    && !e.isInvisible() && e.position().subtract(player.position()).horizontalDistanceSqr() < RANGE * RANGE
                     && (!(e instanceof CommandBlockWitherEntity c) || c.getSize() >= 6000))
-                    .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(player))).limit(LIMIT).map(View::new).toList();
+                    .sorted(Comparator.comparingDouble(e -> e.position().subtract(player.position()).horizontalDistanceSqr()))
+                    .limit(LIMIT).map(View::new).toList();
             if (views.isEmpty() && !WATCHING.remove(player)) continue;
             if (!views.isEmpty()) WATCHING.add(player);
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(level.dimension().location(), views));
         }
     }
+
 }

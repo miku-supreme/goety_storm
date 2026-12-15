@@ -1,7 +1,6 @@
 package cn.blockforge.generated.witherstorm;
 
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import java.util.*;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -29,6 +28,8 @@ public final class StormSky {
     private static final MultiBufferSource.BufferSource SKY = MultiBufferSource.immediate(new BufferBuilder(262144));
     private static ClientLevel world;
     private static float strength, previous;
+    private static float skyWeight, previousSkyWeight;
+    private static Track dominant;
     private static int ticks;
     private static final int SEGMENTS = 48;
     private static final float[] X = new float[SEGMENTS+1], Z = new float[SEGMENTS+1];
@@ -42,11 +43,18 @@ public final class StormSky {
     private static final class Track {
         StormHorizon.View view;
         Vec3 from;
-        float yaw, fade;
+        float yaw, fade, share, lastShare, lastFade, localWeight, lastLocalWeight;
+        Vec3 lastLocal;
         int seen;
         Track(StormHorizon.View v) { view=v; from=v.pos(); yaw=v.yaw(); seen=ticks; }
         float progress(float partial) { return Mth.clamp((ticks-seen+partial)/StormHorizon.INTERVAL,0,1); }
         Vec3 pos(float partial) { return from.lerp(view.pos(),progress(partial)); }
+        Vec3 skyCenter(float partial) {
+            Vec3 synced=pos(partial);
+            var local=world.getEntity(view.id());
+            Vec3 near=local!=null && local.isAlive() ? local.getPosition(partial) : lastLocal;
+            return near==null ? synced : synced.lerp(near,Mth.lerp(partial,lastLocalWeight,localWeight));
+        }
         void update(StormHorizon.View next) {
             from=pos(0);
             yaw=Mth.rotLerp(progress(0),yaw,view.yaw());
@@ -75,6 +83,8 @@ public final class StormSky {
 
     private static void clear() {
         TRACKS.clear(); DRAWN.clear(); world=null; strength=previous=0; ticks=0;
+        dominant=null;
+        skyWeight=previousSkyWeight=0;
         StormSilhouette.clear();
     }
 
@@ -91,17 +101,37 @@ public final class StormSky {
         if (mc.isPaused()) return;
         ++ticks;
         previous=strength;
-        float strongest=0;
+        previousSkyWeight=skyWeight;
+        float strongest=0, strongestSky=0, bestScore=0;
+        Track next=null;
         Vec3 pos=mc.gameRenderer.getMainCamera().getPosition();
         for (Iterator<Track> it=TRACKS.values().iterator();it.hasNext();) {
             Track t=it.next();
             boolean gone=ticks-t.seen>=3*StormHorizon.INTERVAL;
+            t.lastFade=t.fade;
+            t.lastLocalWeight=t.localWeight;
+            var local=world.getEntity(t.view.id());
+            boolean tracked=local!=null && local.isAlive();
+            if (tracked) t.lastLocal=local.position();
+            t.localWeight=Mth.clamp(t.localWeight+(tracked ? .1f : -.1f),0,1);
             t.fade=Mth.clamp(t.fade+(gone ? -0.05f : 0.05f),0,1);
             if (gone && t.fade<=0) {it.remove();continue;}
             float g=t.growth();
             float distance=(float)t.pos(0).distanceTo(pos);
             strongest=Math.max(strongest,t.fade*g*smooth(1-distance/(320+600*g)));
+            float horizontal=(float)t.skyCenter(0).subtract(pos).horizontalDistance();
+            strongestSky=Math.max(strongestSky,t.fade*g*smooth(1-horizontal/(320+600*g)));
+            float score=t.fade*g*StormDome.visibility(horizontal)/(128+horizontal);
+            // 两只风暴交错时保留当前主导者，直到另一只明显占优。
+            if (dominant==t) score*=1.15f;
+            if (score>bestScore) { bestScore=score; next=t; }
         }
+        dominant=next;
+        for (Track t:TRACKS.values()) {
+            t.lastShare=t.share;
+            t.share=Mth.clamp(t.share+(t==dominant ? .05f : -.05f),0,1);
+        }
+        skyWeight+=Mth.clamp(strongestSky-skyWeight,-.025f,.025f);
         // 同时存在多个风暴时只取最强的环境影响，不叠加染色。
         strength+=Mth.clamp(strongest-strength,-0.025f,0.025f);
     }
@@ -136,20 +166,21 @@ public final class StormSky {
         if (e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY) return;
         DRAWN.clear();
         if (!allowed(e.getCamera())) return;
-        float partial=e.getPartialTick(), w=Mth.lerp(partial,previous,strength);
+        float partial=e.getPartialTick(), w=Mth.lerp(partial,previousSkyWeight,skyWeight);
         if (TRACKS.isEmpty() && w<=0) return;
         PoseStack pose=e.getPoseStack();
         Vec3 eye=e.getCamera().getPosition();
         pose.pushPose();
         try {
             if (w>0 && world.dimensionType().hasSkyLight() && StormVisualConfig.SKY.get()) sky(pose.last().pose(),w);
-            Track main=null;
-            float best=0;
-            for (Track t:TRACKS.values()) {
-                float score=t.fade*t.growth()/(128f+(float)t.pos(partial).distanceTo(eye));
-                if (score>best) { best=score; main=t; }
+            if (world.dimensionType().hasSkyLight() && StormVisualConfig.CLOUDS.get()) {
+                double phase=((world.getGameTime()%24000)+(double)partial)*Math.PI*2/24000;
+                for (Track t:TRACKS.values()) {
+                    float opacity=Math.min(Mth.lerp(partial,t.lastShare,t.share),Mth.lerp(partial,t.lastFade,t.fade));
+                    if (opacity<=0) continue;
+                    StormDome.draw(SKY,pose.last().pose(),t.skyCenter(partial).subtract(eye),t.growth(),opacity,phase);
+                }
             }
-            if (main!=null && world.dimensionType().hasSkyLight() && StormVisualConfig.CLOUDS.get()) clouds(pose,main,eye,partial);
             SKY.endBatch();
             if (!StormVisualConfig.HORIZON.get()) return;
             for (Track t:TRACKS.values()) {
@@ -189,68 +220,9 @@ public final class StormSky {
     private static final float[] HEIGHT={-1,-0.18f,0.04f,0.38f,1};
     private static final int[] COLOR={0x321543,0x72287f,0xab49bd,0x451959,0x10091e};
     private static void skyVertex(VertexConsumer out, Matrix4f m,int i,int k,float w) {
-        float y=HEIGHT[k],r=48*Mth.sqrt(1-y*y);
+        float y=HEIGHT[k],r=StormDome.RADIUS*Mth.sqrt(1-y*y);
         int c=COLOR[k];
-        out.vertex(m,X[i]*r,48*y,Z[i]*r).color(c>>16,(c>>8)&255,c&255,(int)(w*245)).endVertex();
+        out.vertex(m,X[i]*r,StormDome.RADIUS*y,Z[i]*r).color(c>>16,(c>>8)&255,c&255,(int)(w*245)).endVertex();
     }
 
-    private static void clouds(PoseStack pose,Track t,Vec3 eye,float partial) {
-        float g=t.growth();
-        float radius=110+360*g;
-        Vec3 offset=t.pos(partial).add(0,55+95*g,0).subtract(eye);
-        float fade=t.fade*(1-smooth(((float)offset.length()-1100)/436f))*smooth((float)offset.y/24);
-        if (fade<=0) return;
-        // 在天空阶段等比投影，地形随后正常遮挡；不需要扩大相机远裁剪面。
-        pose.pushPose();
-        float scale=96f/((float)offset.length()+radius);
-        pose.scale(scale,scale,scale);
-        pose.translate(offset.x,offset.y,offset.z);
-        for(int l=0;l<2;l++) {
-            pose.pushPose();
-            double angle=((world.getGameTime()%24000)+(double)partial)*Math.PI*2/24000;
-            pose.mulPose(Axis.YP.rotation((float)(l==0 ? 5*angle : 9*angle+1.4)));
-            float r=radius*(l==0 ? 1 : 0.77f);
-            pose.scale(r,r,r);
-            VertexConsumer out=SKY.getBuffer(StormLayers.CLOUDS[l]);
-            int a=(int)(fade*(l==0?252:168)*(0.6f+0.4f*g));
-            Matrix4f m=pose.last().pose();
-            emitCloud(out,m,l,a,angle);
-            pose.popPose();
-        }
-        pose.popPose();
-    }
-    private static final int RINGS=24;
-    // 只采样一次共享顶点，末列直接复用首列；所有时间谐波均为整数倍，跨日不跳帧。
-    private static final float[] GRID=new float[(RINGS+1)*SEGMENTS*6];
-    static void emitCloud(VertexConsumer out,Matrix4f m,int layer,int alpha,double phase) {
-        for (int k=0;k<=RINGS;k++) {
-            double r=(double)k/RINGS, inner=1-r;
-            double wave=phase*(35+layer*8)+r*14;
-            double twist=inner*(.42*Math.sin(phase*12+layer)+.19*Math.sin(wave));
-            double uRadius=r+.15*r*inner*Math.sin(wave);
-            for (int i=0;i<SEGMENTS;i++) {
-                double a=i*(2*Math.PI/SEGMENTS);
-                double roll=.6*Math.sin(a*3+wave)+.4*Math.cos(a*7+r*9-phase*23+layer);
-                double rim=r*(1+.07*r*r*roll);
-                double uvAngle=a+twist+.04*r*roll;
-                int j=(k*SEGMENTS+i)*6;
-                GRID[j]=(float)(X[i]*rim);
-                GRID[j+1]=(float)(-.14*inner*inner-layer*.045+.027*r*roll+.013*Math.sin(wave));
-                GRID[j+2]=(float)(Z[i]*rim);
-                GRID[j+3]=(float)(.5+.5*uRadius*Math.cos(uvAngle));
-                GRID[j+4]=(float)(.5+.5*uRadius*Math.sin(uvAngle));
-                GRID[j+5]=(float)(alpha*(.86+.14*r*roll));
-            }
-        }
-        for(int k=0;k<RINGS;k++) for(int i=0;i<SEGMENTS;i++) {
-            int x=k*SEGMENTS+i, next=k*SEGMENTS+(i+1)%SEGMENTS;
-            cloudVertex(out,m,x);cloudVertex(out,m,next);
-            cloudVertex(out,m,next+SEGMENTS);cloudVertex(out,m,x+SEGMENTS);
-        }
-    }
-    private static void cloudVertex(VertexConsumer out,Matrix4f m,int index) {
-        int j=index*6;
-        out.vertex(m,GRID[j],GRID[j+1],GRID[j+2]).color(255,255,255,(int)GRID[j+5])
-                .uv(GRID[j+3],GRID[j+4]).endVertex();
-    }
 }

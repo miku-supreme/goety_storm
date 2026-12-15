@@ -78,7 +78,7 @@ final class StormDebris {
         float finalStage=StormSky.smooth((float)(size-WitherStormEntity.THUNDER_SIZE)/
                 (WitherStormEntity.FISSION_SIZE-WitherStormEntity.THUNDER_SIZE));
         float lod=1-.86f*StormSky.smooth((float)(distance-90)/650);
-        return Math.round(limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
+        return Math.round(1.4f*limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
     }
     // 三段连续轨迹：外部捕获、斜向绕行、向内收紧。不同碎块的倾角和速度不共用。
     static float orbit(Vector3f point,int key,double time,float radius) {
@@ -171,14 +171,19 @@ final class StormDebris {
             double distance,float fade,float drop) {
         int density=StormVisualConfig.DEBRIS.get();
         if(density==0 || fade<.004f || streamLeft<8) return;
-        float lod=1-.7f*StormSky.smooth((float)(distance-75)/160);
-        int count=Math.min(Math.round(16*density*lod),(int)(trace.length()*trace.scale()*2));
+        int count=beamBudget(density,distance,trace.length()*trace.scale());
         if(count==0) return;
         Matrix4f inverse=new Matrix4f(trace.local()).invert();
         Materials.refresh();
         VertexConsumer out=buffers.getBuffer(Materials.TYPE);
         stream(out,base,inverse,trace.center(),StormVisualConfig.orbitLimit()==0?0:trace.radius(),count,
                 trace.seed(),time,trace.length(),trace.start(),trace.scale(),distance,fade,drop);
+    }
+
+    static int beamBudget(int density,double distance,float length) {
+        float lod=1-.7f*StormSky.smooth((float)(distance-75)/160);
+        // 先套用原有视距与长度限制，再保留五分之二，短光束也按相同比例减少。
+        return Math.round(.4f*Math.min(Math.round(16*density*lod),(int)(length*2)));
     }
 
     static void stream(VertexConsumer out,Matrix4f base,Matrix4f inverse,Vec3 center,float r,int count,

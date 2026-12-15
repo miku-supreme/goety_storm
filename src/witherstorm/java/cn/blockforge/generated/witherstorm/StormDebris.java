@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,7 +44,7 @@ final class StormDebris {
     }
     private static final float[][] UV=new float[7][4];
     private static final class Materials {
-        static final RenderType TYPE=RenderType.entitySolid(InventoryMenu.BLOCK_ATLAS);
+        static final RenderType TYPE=RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS,false);
         static final BlockState[] BLOCKS={Blocks.DIRT.defaultBlockState(),Blocks.STONE.defaultBlockState(),
                 Blocks.COBBLESTONE.defaultBlockState(),Blocks.DEEPSLATE.defaultBlockState(),
                 Blocks.GRAVEL.defaultBlockState(),Blocks.TUFF.defaultBlockState(),Blocks.COARSE_DIRT.defaultBlockState()};
@@ -59,6 +58,12 @@ final class StormDebris {
         }
     }
 
+    // 按实际顶点而不是方块数量限流。为光束与近处本体预留独立份额。
+    private static int bodyLeft,streamLeft,farLeft;
+    static void beginFrame() {
+        bodyLeft=144000; streamLeft=72000; farLeft=36000;
+    }
+
     private static float random(int n) {
         n ^= n>>>16; n*=0x7feb352d; n^=n>>>15; n*=0x846ca68b; n^=n>>>16;
         return (n>>>8)*0x1.0p-24f;
@@ -70,8 +75,10 @@ final class StormDebris {
     static double bounds(float hp,boolean split) { return radius(hp,split)*2.45+12; }
     static int budget(int limit,int size,boolean split,double distance) {
         float growth=StormSky.smooth((float)size/WitherStormEntity.THUNDER_SIZE);
-        float lod=1-.78f*StormSky.smooth((float)(distance-90)/550);
-        return Math.round(limit*(split?.34f:.4f+.6f*growth)*lod);
+        float finalStage=StormSky.smooth((float)(size-WitherStormEntity.THUNDER_SIZE)/
+                (WitherStormEntity.FISSION_SIZE-WitherStormEntity.THUNDER_SIZE));
+        float lod=1-.86f*StormSky.smooth((float)(distance-90)/650);
+        return Math.round(limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
     }
     // 三段连续轨迹：外部捕获、斜向绕行、向内收紧。不同碎块的倾角和速度不共用。
     static float orbit(Vector3f point,int key,double time,float radius) {
@@ -84,41 +91,70 @@ final class StormDebris {
         float r=band*(1.08f+.54f*random(key+5)+.65f*(1-enter))*(1-.92f*absorb);
         float y=band*((low?-.31f:.38f)+.88f*random(key+6)+(.14f+.34f*random(key+7))*Mth.sin(a+random(key+8)*Mth.TWO_PI)
                 -.98f*(1-enter)-.32f*absorb);
-        point.set(r*Mth.cos(a),y,r*Mth.sin(a));
+        // 让一部分邻近碎块沿同一条轨道成团移动，组内有独立尺度、偏角和垂向偏移。
+        float angle=a+.17f*random(key+24);
+        point.set(r*Mth.cos(angle),y,r*Mth.sin(angle));
         return StormSky.smooth(t/.075f)*StormSky.smooth((1-t)/.1f);
     }
 
     static void body(WitherStormEntity storm,float partial,PoseStack pose,MultiBufferSource buffers) {
-        int limit=StormVisualConfig.ORBIT.get();
+        int limit=StormVisualConfig.orbitLimit();
         if(limit==0 || StormVisualConfig.DEBRIS.get()==0) return;
+        StormSky.Track track=StormSky.active(storm.getId());
+        if(track==null) return;
         double distance=storm.getPosition(partial).distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         Materials.refresh();
-        swarm(buffers.getBuffer(Materials.TYPE),pose.last().pose(),storm.getId(),storm.getSize(),storm.getMaxHealth(),
-                storm.doesntContainACommandBlock(),storm.level().getGameTime()+(double)partial,distance,limit,1,false);
+        swarm(buffers.getBuffer(Materials.TYPE),pose.last().pose(),track.seed(),storm.getSize(),storm.getMaxHealth(),
+                storm.doesntContainACommandBlock(),storm.level().getGameTime()+(double)partial,distance,limit,track.fx.debris.sample(partial),false,0);
+    }
+    static void remnant(MultiBufferSource buffers,Matrix4f pose,StormSky.Track t,Vec3 delta,float partial,long now) {
+        int limit=StormVisualConfig.orbitLimit();
+        if(limit==0 || StormVisualConfig.DEBRIS.get()==0 || t.view.early()) return;
+        float fade=t.fx.debris.sample(partial);
+        if(fade<=0) return;
+        Matrix4f m=new Matrix4f(pose).translate((float)delta.x,(float)delta.y,(float)delta.z);
+        Materials.refresh();
+        swarm(buffers.getBuffer(Materials.TYPE),m,t.seed(),t.view.size(),t.view.maxHealth(),t.view.split(),
+                now+(double)partial,delta.length(),limit,fade,false,t.fx.lost-1+partial);
     }
     static void horizon(MultiBufferSource buffers,PoseStack pose,StormHorizon.View v,Vec3 offset,float fade,double time) {
-        int limit=StormVisualConfig.ORBIT.get();
+        int limit=StormVisualConfig.orbitLimit();
         if(limit==0 || StormVisualConfig.DEBRIS.get()==0) return;
         double d=offset.length();
         float scale=(float)Math.min(1,16/d);
         Matrix4f matrix=new Matrix4f(pose.last().pose()).scale(scale).translate((float)offset.x,(float)offset.y,(float)offset.z);
-        swarm(buffers.getBuffer(StormLayers.OUTLINE),matrix,v.id(),v.size(),v.maxHealth(),v.split(),time,d,limit,fade,true);
+        swarm(buffers.getBuffer(StormLayers.OUTLINE),matrix,v.visualId().hashCode(),v.size(),v.maxHealth(),v.split(),time,d,limit,fade,true,0);
     }
     static void swarm(VertexConsumer out,Matrix4f base,int id,int size,float hp,boolean split,double time,
-            double distance,int limit,float fade,boolean far) {
+            double distance,int limit,float fade,boolean far,float drop) {
+        if(fade<.004f) return;
         int count=budget(limit,size,split,distance);
         float r=radius(hp,split);
         Matrix4f matrix=new Matrix4f();
         Vector3f point=new Vector3f();
         for(int i=0;i<count;i++) {
+            if((far?farLeft:bodyLeft)<8) break;
             int key=id*0x9e3779b9+i*137;
-            float envelope=orbit(point,key,time,r);
+            float visible=appearance(key,fade);
+            if(visible<=.004f) continue;
+            int group=i%10<7?i-i%10:i;
+            float envelope=orbit(point,id*0x9e3779b9+group*137,time-.005*drop*drop,r);
+            float spread=(.018f+.099f*random(key+21))*r;
+            point.add((random(key+22)-.5f)*spread,(random(key+23)-.5f)*spread,(random(key+24)-.5f)*spread);
+            if(drop>0) {
+                point.mul(1+.002f*drop,1,1+.002f*drop);
+                point.y-=drop*drop*(.003f+.005f*random(key+25));
+            }
             float scale=(.38f+random(key+9)*1.36f)*(.82f+r*.008f)*envelope;
             scale*=StormSky.smooth((count-i)/8f);
             if(scale<.025f) continue;
-            int shape=far || distance>320 ? 0 : shape(key,distance);
+            float detail=random(key+30);
+            int shape=far || distance>320 || detail<.56f ? -1 : detail<.82f ? 0 : shape(key,distance);
+            int cost=shape<0?8:MESH[shape].length*4;
+            if(far) { if(cost>farLeft) continue; farLeft-=cost; }
+            else { if(cost>bodyLeft) continue; bodyLeft-=cost; }
             if(far) scale*=1.28f;
-            block(out,matrix.set(base),point,key,scale,time,shape,0,far,fade);
+            block(out,matrix.set(base),point,key,scale,time,shape,0,far,visible);
         }
     }
     private static int shape(int key,double distance) {
@@ -126,39 +162,44 @@ final class StormDebris {
         return pick<.69f?0:pick<.87f || distance>150?1:pick<.97f?2:3;
     }
 
-    static void beam(MultiBufferSource buffers,Matrix4f base,Matrix4f local,LivingEntity head,float partial,
-            float length,float start,float scale,double distance) {
+    // 稳定种子错开每组的显隐区间，反复收放时按同一条曲线返回，不重新掷骰。
+    static float appearance(int key,float fade) {
+        return StormSky.smooth((fade-.62f*random(key+91))/.38f);
+    }
+
+    static void beam(MultiBufferSource buffers,Matrix4f base,StormBeam.Trace trace,double time,
+            double distance,float fade,float drop) {
         int density=StormVisualConfig.DEBRIS.get();
-        if(density==0) return;
+        if(density==0 || fade<.004f || streamLeft<8) return;
         float lod=1-.7f*StormSky.smooth((float)(distance-75)/160);
-        int count=Math.min(Math.round(5*density*lod),(int)(length*scale/1.45f));
+        int count=Math.min(Math.round(16*density*lod),(int)(trace.length()*trace.scale()*2));
         if(count==0) return;
-        double time=head.level().getGameTime()+(double)partial;
-        WitherStormEntity storm=head instanceof WitherStormHeadEntity h && StormVisualConfig.ORBIT.get()>0
-                ? StormSky.bodyFor(h,partial) : null;
-        Matrix4f inverse=storm==null?null:new Matrix4f(local).invert();
-        Vec3 center=storm==null?Vec3.ZERO:storm.getPosition(partial).subtract(head.getPosition(partial));
-        float r=storm==null?0:radius(storm.getMaxHealth(),storm.doesntContainACommandBlock());
+        Matrix4f inverse=new Matrix4f(trace.local()).invert();
         Materials.refresh();
         VertexConsumer out=buffers.getBuffer(Materials.TYPE);
-        stream(out,base,inverse,center,r,count,head.getId(),time,length,start,scale,distance);
+        stream(out,base,inverse,trace.center(),StormVisualConfig.orbitLimit()==0?0:trace.radius(),count,
+                trace.seed(),time,trace.length(),trace.start(),trace.scale(),distance,fade,drop);
     }
 
     static void stream(VertexConsumer out,Matrix4f base,Matrix4f inverse,Vec3 center,float r,int count,
-            int id,double time,float length,float start,float scale,double distance) {
+            int id,double time,float length,float start,float scale,double distance,float fade,float drop) {
         Matrix4f matrix=new Matrix4f();
         Vector3f point=new Vector3f(),dest=new Vector3f();
-        for(int i=0;i<count;i++) {
+        Vector3f gravity=inverse.transformDirection(new Vector3f(0,-1,0));
+        for(int i=0;i<count && streamLeft>=8;i++) {
             int key=id*0x9e3779b9+i*137;
-            float t=cycle(time/(86+random(key+2)*68)+random(key+3));
-            float progress=inverse==null?t:Math.min(t/.84f,1);
+            float visible=appearance(key,fade);
+            if(visible<=.004f) continue;
+            float t=cycle((time-.01*drop*drop)/(86+random(key+2)*68)+random(key+3));
+            float progress=r<=0?t:Math.min(t/.84f,1);
             float z=length*(1-progress)* (1+.28f*progress);
             float width=start+z*StormBeam.SLOPE;
             float a=random(key+5)*Mth.TWO_PI+progress*(2+random(key+6)*4);
-            float radial=width*(.12f+.58f*random(key+7));
-            point.set(radial*Mth.cos(a),radial*Mth.sin(a),-z);
+            float x=Mth.cos(a),y=Mth.sin(a);
+            float radial=width*(.10f+.78f*random(key+7))/Math.max(Math.abs(x),Math.abs(y));
+            point.set(radial*x,radial*y,-z);
             float join=0;
-            if(inverse!=null && t>.76f) {
+            if(r>0 && t>.76f) {
                 join=StormSky.smooth((t-.76f)/.24f);
                 // 沿当前碎块自己的生命周期入轨，不使用另一条会独立回绕的时间线。
                 float arc=random(key+11)*Mth.TWO_PI+join*2.4f;
@@ -169,10 +210,14 @@ final class StormDebris {
                 point.lerp(dest,join);
             }
             float envelope=StormSky.smooth(t/.055f)*StormSky.smooth((1-t)/.075f);
-            int shape=shape(key,distance);
+            if(drop>0) point.fma(drop*drop*(.003f+.005f*random(key+25)),gravity);
+            int shape=distance>175 || random(key+17)<.28f ? -1 : shape(key,distance);
             float s=Math.min((.46f+random(key+9)*1.68f)/scale,width*(shape==0?.9f:.54f)+join)*envelope;
             if(s<.02f) continue;
-            block(out,matrix.set(base),point,key,s,time,shape,1-join,false,1);
+            int cost=shape<0?8:MESH[shape].length*4;
+            if(cost>streamLeft) continue;
+            streamLeft-=cost;
+            block(out,matrix.set(base),point,key,s,time,shape,1-join,false,visible);
         }
     }
 
@@ -181,9 +226,13 @@ final class StormDebris {
         float angle=cycle(time/(73+random(key+13)*221)+random(key+14))*Mth.TWO_PI;
         m.translate(point).rotateY(angle).rotateX(random(key+15)*Mth.TWO_PI).rotateZ(angle).scale(size);
         float[] uv=UV[Math.floorMod(key,UV.length)];
-        for(Face face:MESH[shape]) {
+        Face[] mesh=MESH[Math.max(0,shape)];
+        for(int faceIndex=0;faceIndex<mesh.length;faceIndex++) {
+            if(shape<0 && faceIndex!=0 && faceIndex!=4) continue;
+            Face face=mesh[faceIndex];
             int[] f=FACE[face.side];
             float x=face.x+f[0],y=face.y+f[1],z=face.z+f[2];
+            if(shape<0) { if(face.side==0) x=0; else z=0; }
             float shade=SHADE[face.side];
             int red=(int)(shade*(far?24:142+34*violet)),green=(int)(shade*(far?13:125-26*violet)),blue=(int)(shade*(far?34:166+89*violet));
             for(int i=0;i<4;i++) {

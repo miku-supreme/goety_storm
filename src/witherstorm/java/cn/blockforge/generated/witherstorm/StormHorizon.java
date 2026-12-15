@@ -26,24 +26,28 @@ public final class StormHorizon {
     private static final Map<ServerLevel, Set<LivingEntity>> ACTIVE = new WeakHashMap<>();
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "1",
-            "1"::equals, "1"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "2",
+            "2"::equals, "2"::equals);
+    private static final String VISUAL_ID="goety_storm:visual_id";
+    private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 
-    record View(int id, Vec3 pos, float yaw, int size, float maxHealth, boolean split, boolean early, boolean shifting) {
+    record View(int id, Vec3 pos, float yaw, int size, float maxHealth, boolean split, boolean early, boolean shifting, UUID visualId) {
         View(LivingEntity e) {
             this(e.getId(), e.position(), e.yBodyRot, e instanceof WitherStormEntity s ? s.getSize()
                     : ((CommandBlockWitherEntity)e).getSize(), e.getMaxHealth(),
-                    e instanceof WitherStormEntity s && s.doesntContainACommandBlock(), e instanceof CommandBlockWitherEntity, e.isShiftKeyDown());
+                    e instanceof WitherStormEntity s && s.doesntContainACommandBlock(), e instanceof CommandBlockWitherEntity, e.isShiftKeyDown(),
+                    e.getPersistentData().getUUID(VISUAL_ID));
         }
 
         void write(FriendlyByteBuf b) {
             b.writeVarInt(id); b.writeDouble(pos.x); b.writeDouble(pos.y); b.writeDouble(pos.z);
             b.writeFloat(yaw); b.writeVarInt(size); b.writeFloat(maxHealth); b.writeBoolean(split); b.writeBoolean(early); b.writeBoolean(shifting);
+            b.writeUUID(visualId);
         }
 
         static View read(FriendlyByteBuf b) {
             return new View(b.readVarInt(), new Vec3(b.readDouble(), b.readDouble(), b.readDouble()),
-                    b.readFloat(), b.readVarInt(), b.readFloat(), b.readBoolean(), b.readBoolean(), b.readBoolean());
+                    b.readFloat(), b.readVarInt(), b.readFloat(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readUUID());
         }
     }
 
@@ -73,7 +77,16 @@ public final class StormHorizon {
     public static void enter(EntityJoinLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof LivingEntity e
                 && (e instanceof WitherStormEntity || e instanceof CommandBlockWitherEntity)) {
-            ACTIVE.computeIfAbsent(level, k -> Collections.newSetFromMap(new WeakHashMap<>())).add(e);
+            Set<LivingEntity> set=ACTIVE.computeIfAbsent(level, k -> Collections.newSetFromMap(new WeakHashMap<>()));
+            // 收纳器会重新分配实体 UUID，Forge 持久数据随原实体保存。复制物品同时放出时另分身份。
+            var tag=e.getPersistentData();
+            if (!tag.hasUUID(VISUAL_ID) || set.stream().anyMatch(other -> other!=e && other.isAlive()
+                    && other.getPersistentData().hasUUID(VISUAL_ID)
+                    && other.getPersistentData().getUUID(VISUAL_ID).equals(tag.getUUID(VISUAL_ID)))) {
+                tag.putUUID(VISUAL_ID,UUID.randomUUID());
+            }
+            set.add(e);
+            DIRTY.add(level);
         }
     }
 
@@ -83,13 +96,14 @@ public final class StormHorizon {
                 && (e instanceof WitherStormEntity || e instanceof CommandBlockWitherEntity)) {
             Set<LivingEntity> set = ACTIVE.get(level);
             if (set != null) set.remove(e);
+            DIRTY.add(level);
         }
     }
 
     @SubscribeEvent
     public static void tick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)
-                || level.getGameTime() % INTERVAL != 0) return;
+                || (!DIRTY.remove(level) && level.getGameTime() % INTERVAL != 0)) return;
         Set<LivingEntity> set = ACTIVE.get(level);
         if ((set == null || set.isEmpty()) && WATCHING.isEmpty()) return;
         for (ServerPlayer player : level.players()) {

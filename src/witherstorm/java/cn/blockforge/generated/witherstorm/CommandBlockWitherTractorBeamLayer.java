@@ -27,7 +27,7 @@ final class CommandBlockWitherTractorBeamLayer extends RenderLayer<CommandBlockW
         pose.pushPose();
         getParentModel().mainHead.translateAndRotate(pose);
         pose.translate(0, -0.25, -0.26);
-        StormBeam.draw(pose, buffers, wither, partial, 2f, 32, 0.11f);
+        StormBeam.draw(pose, buffers, wither, partial, 32, 1f/16);
         pose.popPose();
     }
 }

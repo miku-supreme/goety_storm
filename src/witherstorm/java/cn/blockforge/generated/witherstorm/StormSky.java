@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
 
 @Mod.EventBusSubscriber(modid = WitherStormMod.MOD_ID, value = Dist.CLIENT)
 public final class StormSky {
-    private static final Map<Integer, Track> TRACKS = new HashMap<>();
+    private static final Map<UUID, Track> TRACKS = new LinkedHashMap<>();
     private static final Set<Integer> DRAWN = new HashSet<>();
     private static final MultiBufferSource.BufferSource SKY = MultiBufferSource.immediate(new BufferBuilder(262144));
     private static ClientLevel world;
@@ -40,7 +40,12 @@ public final class StormSky {
         }
     }
 
-    private static final class Track {
+    static final class Track {
+        final StormEnvelope fx=new StormEnvelope();
+        final StormBeam.Trace[] beams=new StormBeam.Trace[3];
+        boolean missing;
+        boolean distant;
+        int seed() { return view.visualId().hashCode(); }
         StormHorizon.View view;
         Vec3 from;
         float yaw, fade, share, lastShare, lastFade, localWeight, lastLocalWeight;
@@ -56,6 +61,12 @@ public final class StormSky {
             return near==null ? synced : synced.lerp(near,Mth.lerp(partial,lastLocalWeight,localWeight));
         }
         void update(StormHorizon.View next) {
+            if (view.id()!=next.id()) {
+                Arrays.fill(beams,null);
+                distant=false;
+                lastLocal=null; localWeight=lastLocalWeight=0;
+            }
+            missing=false;
             from=pos(0);
             yaw=Mth.rotLerp(progress(0),yaw,view.yaw());
             if (from.distanceToSqr(next.pos())>64*64) from=next.pos();
@@ -77,8 +88,12 @@ public final class StormSky {
         if (level==null || !level.dimension().location().equals(packet.dimension())) return;
         if (world!=level) clear();
         world=level;
-        for (StormHorizon.View v : packet.views()) TRACKS.computeIfAbsent(v.id(), k -> new Track(v)).update(v);
-        for (Track t : TRACKS.values()) if (t.seen!=ticks) t.seen=ticks-3*StormHorizon.INTERVAL;
+        for (Track t:TRACKS.values()) t.missing=true;
+        for (StormHorizon.View v : packet.views()) TRACKS.computeIfAbsent(v.visualId(), k -> new Track(v)).update(v);
+        while (TRACKS.size()>StormHorizon.LIMIT*2) {
+            Track oldest=TRACKS.values().stream().filter(t->t.missing).min(Comparator.comparingInt(t->t.seen)).orElseThrow();
+            TRACKS.remove(oldest.view.visualId());
+        }
     }
 
     private static void clear() {
@@ -107,18 +122,19 @@ public final class StormSky {
         Vec3 pos=mc.gameRenderer.getMainCamera().getPosition();
         for (Iterator<Track> it=TRACKS.values().iterator();it.hasNext();) {
             Track t=it.next();
-            boolean gone=ticks-t.seen>=3*StormHorizon.INTERVAL;
+            boolean gone=t.missing || ticks-t.seen>=3*StormHorizon.INTERVAL;
+            t.fx.tick(!gone);
             t.lastFade=t.fade;
             t.lastLocalWeight=t.localWeight;
             var local=world.getEntity(t.view.id());
             boolean tracked=local!=null && local.isAlive();
             if (tracked) t.lastLocal=local.position();
             t.localWeight=Mth.clamp(t.localWeight+(tracked ? .1f : -.1f),0,1);
-            t.fade=Mth.clamp(t.fade+(gone ? -0.05f : 0.05f),0,1);
-            if (gone && t.fade<=0) {it.remove();continue;}
+            t.fade=t.fx.sky.value;
+            if (t.fx.finished()) {it.remove();continue;}
             float g=t.growth();
             float distance=(float)t.pos(0).distanceTo(pos);
-            strongest=Math.max(strongest,t.fade*g*smooth(1-distance/(320+600*g)));
+            strongest=Math.max(strongest,t.fx.fog.sample(1)*g*smooth(1-distance/(320+600*g)));
             float horizontal=(float)t.skyCenter(0).subtract(pos).horizontalDistance();
             strongestSky=Math.max(strongestSky,smooth(t.fade)*g*smooth(1-horizontal/(320+600*g)));
             float score=t.fade*g*StormDome.visibility(horizontal)/(128+horizontal);
@@ -163,7 +179,22 @@ public final class StormSky {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent e) {
+        if (e.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES && world!=null && world==Minecraft.getInstance().level) {
+            try {
+                for (Track t:TRACKS.values()) {
+                    if (t.fx.lost==0 || t.fx.lost>100) continue;
+                    Vec3 at=t.lastLocal!=null?t.lastLocal:t.view.pos();
+                    Vec3 delta=at.subtract(e.getCamera().getPosition());
+                    if (!t.distant && !t.view.early() && delta.lengthSqr()<StormHorizon.RANGE*StormHorizon.RANGE)
+                        StormDebris.remnant(SKY,e.getPoseStack().last().pose(),t,delta,e.getPartialTick(),world.getGameTime());
+                    for (StormBeam.Trace trace:t.beams) if(trace!=null)
+                        trace.afterglow(SKY,e.getPoseStack().last().pose(),t.fx,e.getCamera().getPosition(),e.getPartialTick(),world.getGameTime());
+                }
+            } finally { SKY.endBatch(); }
+            return;
+        }
         if (e.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        StormDebris.beginFrame();
         DRAWN.clear();
         if (!allowed(e.getCamera())) return;
         float partial=e.getPartialTick(), w=Mth.lerp(partial,previousSkyWeight,skyWeight);
@@ -190,6 +221,14 @@ public final class StormSky {
             for (Track t:TRACKS.values()) {
                 if (t.view.early() || t.fade<=0) continue;
                 Vec3 offset=t.pos(partial).subtract(eye);
+                if (t.missing || t.fx.lost>0) {
+                    if(t.distant && t.fx.lost<=100 && offset.lengthSqr()>1) {
+                        float far=1-smooth(((float)offset.length()/StormHorizon.RANGE-0.8f)/0.2f);
+                        StormDebris.horizon(SKY,pose,t.view,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
+                    }
+                    continue;
+                }
+                t.distant=false;
                 // 已追踪但被实体距离裁剪的情况也需要轮廓，正常可见时不可双绘。
                 var live=world.getEntity(t.view.id());
                 if (live!=null) {
@@ -200,9 +239,10 @@ public final class StormSky {
                 }
                 float far=1-smooth(((float)offset.length()/StormHorizon.RANGE-0.8f)/0.2f);
                 if (far>0 && offset.lengthSqr()>1) {
+                    t.distant=true;
                     StormSilhouette.draw(SKY,pose,t.view,offset,
-                            Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fade*far,world.getGameTime()+(double)partial);
-                    StormDebris.horizon(SKY,pose,t.view,offset,t.fade*far,world.getGameTime()+(double)partial);
+                            Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fx.light.sample(partial)*far,world.getGameTime()+(double)partial);
+                    StormDebris.horizon(SKY,pose,t.view,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
                     if (live!=null) DRAWN.add(t.view.id());
                 }
             }
@@ -215,6 +255,11 @@ public final class StormSky {
         return world==storm.level() && DRAWN.contains(storm.getId());
     }
 
+    static Track active(int id) {
+        for(Track t:TRACKS.values()) if(t.view.id()==id && !t.missing && t.fx.lost==0) return t;
+        return null;
+    }
+
     /** 根据实体实际布置的三个头位匹配已追踪本体，不扫描区块，不猜测相邻分裂体。 */
     static WitherStormEntity bodyFor(WitherStormHeadEntity head, float partial) {
         if (world!=head.level()) return null;
@@ -222,7 +267,7 @@ public final class StormSky {
         WitherStormEntity result=null;
         double best=36;
         for (Track track:TRACKS.values()) {
-            if (track.view.early() || track.view.split()!=head.isSplitting()) continue;
+            if (track.missing || track.view.early() || track.view.split()!=head.isSplitting()) continue;
             if (!(world.getEntity(track.view.id()) instanceof WitherStormEntity body)
                     || !body.isAlive() || body.isInvisible() || drawnInSky(body)) continue;
             Vec3 local=pos.subtract(body.getPosition(partial)).yRot(Mth.rotLerp(partial,body.yHeadRotO,body.yHeadRot)*Mth.DEG_TO_RAD);

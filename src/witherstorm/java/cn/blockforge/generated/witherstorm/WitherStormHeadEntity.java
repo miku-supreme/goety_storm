@@ -48,7 +48,19 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         this.xpReward = 500;
     }
 
-    /** 远程攻击目标先运行，视线控制随后运行。只在此处确定本刻最终瞄准方向。 */
+    private static final float TURN=2.0F;
+
+    @Override
+    protected float tickHeadTurn(float yaw,float distance) {
+        // 身体由本体定位，不允许原版移动时按 75 度夹角强制重写头部。
+        yBodyRot=getYRot();
+        return distance;
+    }
+
+    @Override
+    public int getMaxHeadYRot() { return 180; }
+
+    /** 远程攻击目标先运行，视线控制随后运行。 */
     private final class BeamLookControl extends net.minecraft.world.entity.ai.control.LookControl {
         private boolean tracking;
 
@@ -65,13 +77,13 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             LivingEntity target = mob.getTarget();
             tracking = target != null && target.isAlive() && !mob.isInvisible() && !mob.isAlliedTo(target);
             if (tracking) {
-                setLookAt(target, 3.0F, 3.0F);
+                setLookAt(target, TURN, TURN);
             }
             float yaw=mob.getYHeadRot(), pitch=mob.getXRot();
             super.tick();
             // 还要限制原版回正和导航夹角修正，骑乘分支在上面直接返回。
-            mob.setYHeadRot(Mth.approachDegrees(yaw,mob.getYHeadRot(),3.0F));
-            mob.setXRot(Mth.approachDegrees(pitch,mob.getXRot(),3.0F));
+            mob.setYHeadRot(Mth.approachDegrees(yaw,mob.getYHeadRot(),TURN));
+            mob.setXRot(Mth.approachDegrees(pitch,mob.getXRot(),TURN));
         }
 
         @Override
@@ -119,7 +131,23 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return WitherStormSounds.WITHER_STORM_ROAR.get();
+        return null;
+    }
+
+    private static final byte ROAR_SOUND = -102;
+
+    @Override
+    public void playAmbientSound() {
+        if (!level().isClientSide && !isSilent() && !isInvisible() && hasLivingResident())
+            level().broadcastEntityEvent(this,ROAR_SOUND);
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event==ROAR_SOUND) {
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> StormVoices.roar(this));
+        } else super.handleEntityEvent(event);
     }
 
     @Override
@@ -134,7 +162,14 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     @Override
     public void tick() {
+        float beforeYaw=getYHeadRot(), beforePitch=getXRot();
         super.tick();
+        if (getRider()==null && tickCount>1) {
+            setYHeadRot(Mth.approachDegrees(beforeYaw,getYHeadRot(),TURN));
+            setXRot(Mth.approachDegrees(beforePitch,getXRot(),TURN));
+            yHeadRotO=beforeYaw;
+            xRotO=beforePitch;
+        }
         if (this.level().isClientSide) {
             if (this.getHealth() <= 0.0F) {
                 this.level().addParticle(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,

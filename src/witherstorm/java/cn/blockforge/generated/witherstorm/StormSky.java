@@ -31,7 +31,6 @@ public final class StormSky {
     private static float skyWeight, previousSkyWeight;
     private static Track dominant;
     private static int ticks;
-    private static int lastSnapshot;
     private static final int SEGMENTS = 48;
     private static final float[] X = new float[SEGMENTS+1], Z = new float[SEGMENTS+1];
     static {
@@ -89,7 +88,6 @@ public final class StormSky {
         if (level==null || !level.dimension().location().equals(packet.dimension())) return;
         if (world!=level) clear();
         world=level;
-        lastSnapshot=ticks;
         for (Track t:TRACKS.values()) t.missing=true;
         for (StormHorizon.View v : packet.views()) TRACKS.computeIfAbsent(v.visualId(), k -> new Track(v)).update(v);
         while (TRACKS.size()>StormHorizon.LIMIT*2) {
@@ -101,7 +99,6 @@ public final class StormSky {
     private static void clear() {
         TRACKS.clear(); DRAWN.clear(); world=null; strength=previous=0; ticks=0;
         dominant=null;
-        lastSnapshot=0;
         skyWeight=previousSkyWeight=0;
         StormSilhouette.clear();
     }
@@ -159,27 +156,6 @@ public final class StormSky {
         if (world==null || world!=Minecraft.getInstance().level || camera.getFluidInCamera()!=FogType.NONE) return false;
         return !(camera.getEntity() instanceof LivingEntity e && (e.hasEffect(MobEffects.BLINDNESS)
                 || e.hasEffect(MobEffects.DARKNESS)));
-    }
-
-    /** 客户端按需读数，不发包、不改变天气，也不常驻刷日志。 */
-    @SubscribeEvent
-    public static void diagnostics(net.minecraftforge.client.event.RegisterClientCommandsEvent event) {
-        event.getDispatcher().register(net.minecraft.commands.Commands.literal("stormsky").executes(context -> {
-            Minecraft mc=Minecraft.getInstance();
-            ClientLevel level=mc.level;
-            if (level==null || mc.player==null) return 0;
-            long active=TRACKS.values().stream().filter(t->!t.missing && ticks-t.seen<3*StormHorizon.INTERVAL).count();
-            Vec3 cloud=level.getCloudColor(1);
-            String text=String.format(Locale.ROOT,
-                    "风暴：有效 %d，余效 %d，距快照 %d 刻，天空 %.3f，雾 %.3f，允许绘制 %s%n"
-                    +"世界：时刻 %d，雨 %.2f，雷 %.2f，首领压暗 %s，实际压暗 %.3f，原版云色 %.2f / %.2f / %.2f",
-                    active,TRACKS.size()-active,world==null?-1:ticks-lastSnapshot,skyWeight,strength,
-                    allowed(mc.gameRenderer.getMainCamera()),level.getDayTime()%24000,level.getRainLevel(1),
-                    level.getThunderLevel(1),mc.gui.getBossOverlay().shouldDarkenScreen(),
-                    mc.gameRenderer.getDarkenWorldAmount(1),cloud.x,cloud.y,cloud.z);
-            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(text),false);
-            return 1;
-        }));
     }
 
     @SubscribeEvent

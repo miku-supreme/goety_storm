@@ -21,18 +21,11 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.monster.Enemy;
+import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 
 public abstract class WitherStormPartEntity extends Monster implements StormJukeboxDance.Dancer {
-
-    private static final double PART_TARGET_RANGE = 128.0D;
-
-    private static final double PART_TARGET_VERTICAL_RANGE = 256.0D;
 
     private static final int ORPHAN_SUFFOCATE_TICKS = 40;
 
@@ -69,26 +62,23 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
                         || goal instanceof MeleeAttackGoal
                         || goal instanceof WaterAvoidingRandomStrollGoal);
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<LivingEntity>(this,
-                LivingEntity.class, 10, false, false, this::isHuntable) {
-            {
-                this.targetConditions = TargetingConditions.forCombat().range(0.0D)
-                        .ignoreLineOfSight().ignoreInvisibilityTesting()
-                        .selector(WitherStormPartEntity.this::isHuntable);
-            }
-
-            @Override
-            protected AABB getTargetSearchArea(double searchRange) {
-                return WitherStormPartEntity.this.getBoundingBox()
-                        .inflate(PART_TARGET_RANGE, PART_TARGET_VERTICAL_RANGE, PART_TARGET_RANGE);
-            }
-        });
+        this.targetSelector.addGoal(0,new StormPartTarget(this,true));
+        this.targetSelector.addGoal(2,new StormPartTarget(this,false));
     }
 
-    private boolean isHuntable(LivingEntity candidate) {
-        return candidate instanceof Enemy
-                && !(candidate instanceof WitherStormPartEntity)
-                && !this.isAlliedTo(candidate);
+    boolean eligible(LivingEntity candidate,boolean automatic) {
+        WitherStormEntity body=residentWitherStorm;
+        if (body==null || !body.isAlive() || candidate==null || !candidate.isAlive()
+                || candidate.level()!=level() || candidate.isSpectator() || WitherStormEntity.isStormFamily(candidate)
+                || !canAttack(candidate) || isAlliedTo(candidate) || body.isAlliedTo(candidate)) return false;
+        // 部件是原版 Monster 而非 IOwned，传部件会错误走野怪选玩家分支。
+        return !automatic || MobUtil.isOwnedTargetable(body,candidate);
+    }
+
+    @Override
+    public void setTarget(@Nullable LivingEntity target) {
+        if (target!=null && !eligible(target,false)) return;
+        super.setTarget(target);
     }
 
     @Nullable
@@ -164,6 +154,9 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
 
     @Override
     public void tick() {
+        if (!level().isClientSide && getTarget()!=null && (!eligible(getTarget(),false)
+                || !StormPartTarget.inRange(distanceToSqr(getTarget()),
+                getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE),false))) setTarget(null);
         super.tick();
         this.stormOwnerResolved = false;
         StormJukeboxDance.tick(this, this);
@@ -222,7 +215,8 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
                 && other.getResidentWitherStorm() == storm) {
             return true;
         }
-        return WitherStormAllies.isAllyOf(this.getStormOwner(), entity) || super.isAlliedTo(entity);
+        return (storm!=null && entity instanceof LivingEntity living && storm.isAllyWith(living))
+                || WitherStormAllies.isAllyOf(this.getStormOwner(), entity) || super.isAlliedTo(entity);
     }
 
     protected static boolean isWardedOff(DamageSource source) {

@@ -127,7 +127,6 @@ public class WitherStormEntity extends Summoned
     @Nullable private WitherStormTentacleDevourerEntity tentacledevourer1;
     @Nullable private WitherStormTentacleDevourerEntity tentacledevourer2;
 
-    private int ambienceCooldown;
 
     private int plainWitherSummonTimer = -1;
 
@@ -234,7 +233,7 @@ public class WitherStormEntity extends Summoned
 
     @Override
     public void setTarget(@Nullable LivingEntity target) {
-        if (isStormFamily(target)) {
+        if (isStormFamily(target) || (target!=null && isAllyWith(target))) {
             return;
         }
         super.setTarget(target);
@@ -375,6 +374,11 @@ public class WitherStormEntity extends Summoned
     }
 
     @Override
+    public void targetSelectGoal() {
+        // 召唤师本体只响应反击和主人相关任务，部件各自主动搜索。
+    }
+
+    @Override
     protected void registerGoals() {
         super.registerGoals();
         this.goalSelector.removeAllGoals(goal -> goal.getClass().getName()
@@ -413,7 +417,10 @@ public class WitherStormEntity extends Summoned
     }
 
     private void clientTick() {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> WitherStormMusic.tick(this));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+            WitherStormMusic.tick(this);
+            StormVoices.ambient(this);
+        });
         for (int i = 0; i < 15; i++) {
             this.level().addParticle(ParticleTypes.LARGE_SMOKE,
                     this.getX() + (this.random.nextDouble() - 0.5D) * this.getBbWidth() * 12.0D,
@@ -443,7 +450,7 @@ public class WitherStormEntity extends Summoned
         this.xpReward = this.getSize();
 
         if (this.tickCount == 1) {
-            this.playSound(WitherStormSounds.WITHER_STORM_FINISH.get(), Float.MAX_VALUE, 1.0F);
+            if (!isSilent()) level().broadcastEntityEvent(this, FORM_SOUND);
             LivingEntity initialOwner = this.getTrueOwner();
             if (initialOwner != null && !this.doesntContainACommandBlock()) {
                 OwnerBoundLoot.deliver(this,
@@ -502,11 +509,6 @@ public class WitherStormEntity extends Summoned
 
         if ((this.tickCount + this.getId()) % 100 == 0) {
             this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(), 0.25F, 1.0F);
-        }
-        if (--this.ambienceCooldown <= 0) {
-            this.ambienceCooldown = 100 + this.random.nextInt(80);
-            this.playSound(WitherStormSounds.WITHER_STORM_AMBIENT.get(),
-                    this.isShiftKeyDown() ? 1.0F : 100.0F, 1.0F);
         }
     }
 
@@ -1241,9 +1243,18 @@ public class WitherStormEntity extends Summoned
         return Math.min(super.getExperienceReward(), MAX_DEATH_XP);
     }
 
+    private static final byte FORM_SOUND = -101;
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event==FORM_SOUND) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> StormVoices.form(this));
+        } else super.handleEntityEvent(event);
+    }
+
     @Override
     protected SoundEvent getAmbientSound() {
-        return WitherStormSounds.WITHER_STORM_AMBIENT.get();
+        return null;
     }
 
     @Override

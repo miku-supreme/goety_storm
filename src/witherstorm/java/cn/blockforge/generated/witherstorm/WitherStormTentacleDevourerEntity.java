@@ -44,7 +44,7 @@ public class WitherStormTentacleDevourerEntity extends StormStrikingTentacle {
 
     @Override
     public void setTarget(@Nullable LivingEntity target) {
-        if (this.isInvisible()) {
+        if (target!=null && this.isInvisible()) {
             return;
         }
         super.setTarget(target);

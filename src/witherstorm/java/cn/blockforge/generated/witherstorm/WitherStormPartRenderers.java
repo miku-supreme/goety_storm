@@ -12,14 +12,12 @@ final class WitherStormPartRenderers {
     }
 
     private static void spawnScale(int ticksExisted, float partialTick, PoseStack poseStack) {
-        if (ticksExisted <= 40) {
-            float f5 = (ticksExisted + partialTick - 1.0F) / 40.0F * 1.6F;
-            f5 = Mth.sqrt(Math.max(0.0F, f5));
-            if (f5 > 1.0F) {
-                f5 = 1.0F;
-            }
-            poseStack.scale(f5, f5, f5);
-        }
+        float f = growth(ticksExisted, partialTick);
+        if (f < 1) poseStack.scale(f, f, f);
+    }
+
+    static float growth(int ticks, float partial) {
+        return Mth.sqrt(Mth.clamp((ticks + partial - 1.0F) / 40.0F * 1.6F, 0, 1));
     }
 
     private static void splitScale(WitherStormPartEntity part, PoseStack poseStack) {
@@ -70,8 +68,8 @@ final class WitherStormPartRenderers {
 
         @Override
         protected void scale(WitherStormTentacleEntity tentacle, PoseStack poseStack, float partialTick) {
-            poseStack.scale(1.5F, 1.5F, 1.5F);
-            splitScale(tentacle, poseStack);
+            float s = StormStrikingTentacle.armScale(false, tentacle.isSplitting());
+            poseStack.scale(s, s, s);
             poseStack.translate(0.0F, -0.5F, -2.0F);
             spawnScale(tentacle.tickCount, partialTick, poseStack);
         }
@@ -96,8 +94,8 @@ final class WitherStormPartRenderers {
         @Override
         protected void scale(WitherStormTentacleDevourerEntity devourer, PoseStack poseStack,
                 float partialTick) {
-            poseStack.scale(3.0F, 3.0F, 3.0F);
-            splitScale(devourer, poseStack);
+            float s = StormStrikingTentacle.armScale(true, devourer.isSplitting());
+            poseStack.scale(s, s, s);
             if (devourer.isInvisible()) {
                 poseStack.scale(0.0F, 0.0F, 0.0F);
             }

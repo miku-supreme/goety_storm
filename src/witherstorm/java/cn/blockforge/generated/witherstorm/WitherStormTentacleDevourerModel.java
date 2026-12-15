@@ -83,8 +83,8 @@ public final class WitherStormTentacleDevourerModel extends HierarchicalModel<Wi
     @Override
     public void setupAnim(WitherStormTentacleDevourerEntity storm, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {
-        if (storm.getJukeboxToDanceTo() == null) {
-            motion.apply(storm.getId(), storm.level().getGameTime() + (double)(ageInTicks-storm.tickCount));
+        if (storm.getJukeboxToDanceTo() == null || storm.strikeStart() >= 0) {
+            motion.animate(storm, ageInTicks-storm.tickCount);
             return;
         }
         this.tentecle_block.xRot = 1.575F;

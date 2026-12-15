@@ -10,14 +10,14 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-public class WitherStormTentacleEntity extends WitherStormPartEntity {
+public class WitherStormTentacleEntity extends StormStrikingTentacle {
 
     private static final double SPLASH_RANGE = 3.0D;
 
     private static final float MAX_HEALTH_DAMAGE_FRACTION = 0.075F;
 
     public WitherStormTentacleEntity(EntityType<? extends WitherStormTentacleEntity> type, Level level) {
-        super(type, level);
+        super(type, level, false);
         this.xpReward = 300;
     }
 
@@ -41,36 +41,13 @@ public class WitherStormTentacleEntity extends WitherStormPartEntity {
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        if (this.level().isClientSide) {
-            return;
-        }
-        if (this.tickCount == 25) {
-            this.tickCount += 40 + this.random.nextInt(120);
-        }
-        if (!this.hasLivingResident()) {
-            return;
-        }
-        LivingEntity target = this.getTarget();
-        if (target != null && this.isAlliedTo(target)) {
-            this.setTarget(null);
-            return;
-        }
-        if (target != null && target.isAlive() && this.hasLineOfSight(target)
-                && this.distanceToSqr(target) < 2916.0D
-                && (this.tickCount + this.getId()) % (30 + this.random.nextInt(10)) == 0) {
-            this.doHurtTarget(target);
-        }
-    }
-
-    @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (!hit || this.level().isClientSide) {
             return hit;
         }
-        this.playSound(WitherStormSounds.WITHER_STORM_TENTACLE_WHACK.get(), 10.0F, 1.15F);
+        if (!isSilent()) level().playSound(null, target.getX(), target.getY(0.5), target.getZ(),
+                WitherStormSounds.WITHER_STORM_TENTACLE_WHACK.get(), getSoundSource(), 10.0F, 1.15F);
         applyMaxHealthDamage(target);
         AABB splash = target.getBoundingBox().inflate(SPLASH_RANGE);
         for (LivingEntity nearby : this.level().getEntitiesOfClass(LivingEntity.class, splash)) {

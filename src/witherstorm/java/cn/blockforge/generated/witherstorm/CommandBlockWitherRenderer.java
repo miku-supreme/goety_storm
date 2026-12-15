@@ -20,11 +20,16 @@ public final class CommandBlockWitherRenderer
         this.addLayer(new CommandBlockWitherBodyLayer(this,
                 context.bakeLayer(CommandBlockWitherBodyModel.LAYER),
                 context.bakeLayer(WitherStormTentacleModel.LAYER)));
-        this.addLayer(new CommandBlockWitherTractorBeamLayer(this,
-                context.bakeLayer(WitherStormTractorBeamModel.LAYER)));
+        this.addLayer(new CommandBlockWitherTractorBeamLayer(this));
         this.addLayer(new CommandBlockWitherCommandBlockLayer(this));
         this.addLayer(new CommandBlockWitherArrowLayer(this,
                 context.getEntityRenderDispatcher(), 0.5F));
+    }
+
+    @Override
+    public boolean shouldRender(CommandBlockWitherEntity wither, net.minecraft.client.renderer.culling.Frustum frustum,
+            double x, double y, double z) {
+        return super.shouldRender(wither, frustum, x, y, z) || (wither.getSize() >= 6000 && StormBeam.visible(wither, frustum));
     }
 
     @Override

@@ -8,10 +8,18 @@ import net.minecraft.resources.ResourceLocation;
 final class WitherStormEyesLayer extends EyesLayer<WitherStormHeadEntity, WitherStormHeadModel> {
 
     private static final RenderType RENDER_TYPE = RenderType.eyes(ResourceLocation.fromNamespaceAndPath(
-            WitherStormMod.MOD_ID, "textures/entity/wither_storm_head.png"));
+            WitherStormMod.MOD_ID, "textures/storm/wither_storm_head.png"));
 
     WitherStormEyesLayer(RenderLayerParent<WitherStormHeadEntity, WitherStormHeadModel> parent) {
         super(parent);
+    }
+
+    @Override
+    public void render(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers,
+            int light, WitherStormHeadEntity head, float swing, float amount, float partial, float age, float yaw, float pitch) {
+        if (!head.isInvisible()) {
+            super.render(pose, buffers, light, head, swing, amount, partial, age, yaw, pitch);
+        }
     }
 
     @Override

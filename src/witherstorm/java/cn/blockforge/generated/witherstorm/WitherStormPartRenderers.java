@@ -14,7 +14,7 @@ final class WitherStormPartRenderers {
     private static void spawnScale(int ticksExisted, float partialTick, PoseStack poseStack) {
         if (ticksExisted <= 40) {
             float f5 = (ticksExisted + partialTick - 1.0F) / 40.0F * 1.6F;
-            f5 = Mth.sqrt(f5);
+            f5 = Mth.sqrt(Math.max(0.0F, f5));
             if (f5 > 1.0F) {
                 f5 = 1.0F;
             }
@@ -35,9 +35,14 @@ final class WitherStormPartRenderers {
 
         Head(EntityRendererProvider.Context context) {
             super(context, new WitherStormHeadModel(context.bakeLayer(WitherStormHeadModel.LAYER)), 4.0F);
-            this.addLayer(new WitherStormTractorBeamLayer(this,
-                    context.bakeLayer(WitherStormTractorBeamModel.LAYER)));
+            this.addLayer(new WitherStormTractorBeamLayer(this));
             this.addLayer(new WitherStormEyesLayer(this));
+        }
+
+        @Override
+        public boolean shouldRender(WitherStormHeadEntity head, net.minecraft.client.renderer.culling.Frustum frustum,
+                double x, double y, double z) {
+            return super.shouldRender(head, frustum, x, y, z) || StormBeam.visible(head, frustum);
         }
 
         @Override

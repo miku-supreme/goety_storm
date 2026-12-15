@@ -86,6 +86,9 @@ public final class WitherStormMod {
                     .build());
 
     public WitherStormMod() {
+        StormHorizon.register();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, StormVisualConfig.SPEC,
+                "goety_storm/visuals.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, WitherStormConfig.SPEC,
                 "goety_storm/common.toml");
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();

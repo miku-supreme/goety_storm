@@ -1,0 +1,105 @@
+package cn.blockforge.generated.witherstorm;
+
+import java.util.*;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/** 仅同步已加载风暴的远景快照，不增加区块票、不扩大实体追踪范围。 */
+@Mod.EventBusSubscriber(modid = WitherStormMod.MOD_ID)
+public final class StormHorizon {
+    static final int RANGE = 1536, INTERVAL = 10, LIMIT = 8;
+    private static final Map<ServerLevel, Set<LivingEntity>> ACTIVE = new WeakHashMap<>();
+    private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "1",
+            "1"::equals, "1"::equals);
+
+    record View(int id, Vec3 pos, float yaw, int size, float maxHealth, boolean split, boolean early, boolean shifting) {
+        View(LivingEntity e) {
+            this(e.getId(), e.position(), e.yBodyRot, e instanceof WitherStormEntity s ? s.getSize()
+                    : ((CommandBlockWitherEntity)e).getSize(), e.getMaxHealth(),
+                    e instanceof WitherStormEntity s && s.doesntContainACommandBlock(), e instanceof CommandBlockWitherEntity, e.isShiftKeyDown());
+        }
+
+        void write(FriendlyByteBuf b) {
+            b.writeVarInt(id); b.writeDouble(pos.x); b.writeDouble(pos.y); b.writeDouble(pos.z);
+            b.writeFloat(yaw); b.writeVarInt(size); b.writeFloat(maxHealth); b.writeBoolean(split); b.writeBoolean(early); b.writeBoolean(shifting);
+        }
+
+        static View read(FriendlyByteBuf b) {
+            return new View(b.readVarInt(), new Vec3(b.readDouble(), b.readDouble(), b.readDouble()),
+                    b.readFloat(), b.readVarInt(), b.readFloat(), b.readBoolean(), b.readBoolean(), b.readBoolean());
+        }
+    }
+
+    record Snapshot(ResourceLocation dimension, List<View> views) {
+        void write(FriendlyByteBuf b) {
+            b.writeResourceLocation(dimension); b.writeVarInt(views.size());
+            for (View v : views) v.write(b);
+        }
+        static Snapshot read(FriendlyByteBuf b) {
+            ResourceLocation dim = b.readResourceLocation();
+            int n = b.readVarInt();
+            if (n < 0 || n > LIMIT) throw new IllegalArgumentException("风暴快照数量无效");
+            List<View> list = new ArrayList<>(n);
+            for (int i=0; i<n; ++i) list.add(View.read(b));
+            return new Snapshot(dim, list);
+        }
+    }
+
+    static void register() {
+        CHANNEL.messageBuilder(Snapshot.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(Snapshot::write).decoder(Snapshot::read)
+                .consumerMainThread((packet, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        () -> () -> StormSky.accept(packet))).add();
+    }
+
+    @SubscribeEvent
+    public static void enter(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof LivingEntity e
+                && (e instanceof WitherStormEntity || e instanceof CommandBlockWitherEntity)) {
+            ACTIVE.computeIfAbsent(level, k -> Collections.newSetFromMap(new WeakHashMap<>())).add(e);
+        }
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof LivingEntity e
+                && (e instanceof WitherStormEntity || e instanceof CommandBlockWitherEntity)) {
+            Set<LivingEntity> set = ACTIVE.get(level);
+            if (set != null) set.remove(e);
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)
+                || level.getGameTime() % INTERVAL != 0) return;
+        Set<LivingEntity> set = ACTIVE.get(level);
+        if ((set == null || set.isEmpty()) && WATCHING.isEmpty()) return;
+        for (ServerPlayer player : level.players()) {
+            List<View> views = set == null ? List.of() : set.stream().filter(e -> e.level() == level && e.isAlive()
+                    && !e.isInvisible() && e.distanceToSqr(player) < RANGE * RANGE
+                    && (!(e instanceof CommandBlockWitherEntity c) || c.getSize() >= 6000))
+                    .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(player))).limit(LIMIT).map(View::new).toList();
+            if (views.isEmpty() && !WATCHING.remove(player)) continue;
+            if (!views.isEmpty()) WATCHING.add(player);
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(level.dimension().location(), views));
+        }
+    }
+}

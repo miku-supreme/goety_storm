@@ -21,6 +21,15 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
     }
 
     @Override
+    public boolean shouldRender(WitherStormEntity storm, net.minecraft.client.renderer.culling.Frustum frustum,
+            double x, double y, double z) {
+        if (StormSky.drawnInSky(storm)) return false;
+        // 成长后的外层体积远超实体碰撞箱，观察边缘时不能只按核心裁剪。
+        return super.shouldRender(storm, frustum, x, y, z) || (storm.shouldRender(x, y, z)
+                && frustum.isVisible(storm.getBoundingBox().inflate(32 + storm.getMaxHealth() * 0.0012)));
+    }
+
+    @Override
     protected void scale(WitherStormEntity storm, PoseStack poseStack, float partialTick) {
         if (storm.doesntContainACommandBlock()) {
             poseStack.scale(WitherStormEntity.SPLIT_SCALE, WitherStormEntity.SPLIT_SCALE,

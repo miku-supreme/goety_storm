@@ -120,7 +120,7 @@ public final class StormSky {
             float distance=(float)t.pos(0).distanceTo(pos);
             strongest=Math.max(strongest,t.fade*g*smooth(1-distance/(320+600*g)));
             float horizontal=(float)t.skyCenter(0).subtract(pos).horizontalDistance();
-            strongestSky=Math.max(strongestSky,t.fade*g*smooth(1-horizontal/(320+600*g)));
+            strongestSky=Math.max(strongestSky,smooth(t.fade)*g*smooth(1-horizontal/(320+600*g)));
             float score=t.fade*g*StormDome.visibility(horizontal)/(128+horizontal);
             // 两只风暴交错时保留当前主导者，直到另一只明显占优。
             if (dominant==t) score*=1.15f;
@@ -173,12 +173,16 @@ public final class StormSky {
         pose.pushPose();
         try {
             if (w>0 && world.dimensionType().hasSkyLight() && StormVisualConfig.SKY.get()) sky(pose.last().pose(),w);
-            if (world.dimensionType().hasSkyLight() && StormVisualConfig.CLOUDS.get()) {
+            if (world.dimensionType().hasSkyLight() && (StormVisualConfig.SKY.get() || StormVisualConfig.CLOUDS.get())) {
                 double phase=((world.getGameTime()%24000)+(double)partial)*Math.PI*2/24000;
-                for (Track t:TRACKS.values()) {
-                    float opacity=Math.min(Mth.lerp(partial,t.lastShare,t.share),Mth.lerp(partial,t.lastFade,t.fade));
-                    if (opacity<=0) continue;
-                    StormDome.draw(SKY,pose.last().pose(),t.skyCenter(partial).subtract(eye),t.growth(),opacity,phase);
+                // 先混合所有方向的底色，再画两层云，切换风暴时不让底色盖住上一朵云。
+                for (int pass=0;pass<2;pass++) {
+                    if (!(pass==0 ? StormVisualConfig.SKY.get() : StormVisualConfig.CLOUDS.get())) continue;
+                    for (Track t:TRACKS.values()) {
+                        float opacity=smooth(Math.min(Mth.lerp(partial,t.lastShare,t.share),Mth.lerp(partial,t.lastFade,t.fade)));
+                        if (opacity<=0) continue;
+                        StormDome.draw(SKY,pose.last().pose(),t.skyCenter(partial).subtract(eye),t.growth(),opacity,phase,pass==0);
+                    }
                 }
             }
             SKY.endBatch();

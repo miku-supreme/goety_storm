@@ -24,9 +24,13 @@ final class StormDome {
         return 1-StormSky.smooth((distance-1100)/(StormHorizon.RANGE-1100f));
     }
 
-    static void draw(MultiBufferSource buffers, Matrix4f pose, Vec3 offset, float growth, float fade, double phase) {
+    static void draw(MultiBufferSource buffers, Matrix4f pose, Vec3 offset, float growth, float fade, double phase, boolean tint) {
         float opacity = fade*visibility((float)offset.horizontalDistance())*(.6f+.4f*growth);
         if (opacity<=0) return;
+        if (tint) {
+            emit(buffers.getBuffer(StormLayers.LIGHT),pose,offset,growth,-1,(int)(opacity*220),phase);
+            return;
+        }
         for (int layer=0; layer<2; ++layer) {
             int alpha = (int)(opacity*(layer==0 ? 252 : 168));
             if (alpha>0) emit(buffers.getBuffer(StormLayers.CLOUDS[layer]),pose,offset,growth,layer,alpha,phase);
@@ -44,6 +48,13 @@ final class StormDome {
         double xx = 1-nx*nx*inv, xz = -nx*nz*inv, zz = 1-nz*nz*inv;
         double near = StormSky.smooth(1-(float)horizontal/(320+600*growth));
         double extent = Math.atan2(110+360*growth,horizontal) + near*(.57+.48*growth);
+        // 低饱和过渡带先于云层抵达蓝天。靠近时交还给原有的全景底色。
+        boolean tint=layer<0;
+        if (tint) {
+            extent=Math.min(3.05,extent*1.7+.18);
+            alpha=Math.round(alpha*(1-(float)near));
+            if (alpha==0) return;
+        }
         if (layer==1) extent *= .77;
         double spin = layer==0 ? 5*phase : 9*phase+1.4;
         for (int k=0; k<=RINGS; ++k) {
@@ -62,24 +73,37 @@ final class StormDome {
                 // 翻涌和径向推进只扭动采样坐标与密度，不把球面拉回世界空间。
                 double a=i*TAU/SEGMENTS;
                 double roll=.6*Math.sin(a*3+wave)+.4*Math.cos(a*7+r*9-phase*23+layer);
+                if (tint) {
+                    float density=StormSky.smooth((float)(inner*(1+.15*r*roll)));
+                    float horizon=StormSky.smooth((float)(y+.15)/.24f);
+                    GRID[j+3]=density;
+                    GRID[j+5]=alpha*horizon*density;
+                    continue;
+                }
                 double angle=a+twist+.04*r*roll;
                 double uv=.5*radius*(1+.12*inner*roll);
                 GRID[j+3]=(float)(.5+uv*Math.cos(angle));
                 GRID[j+4]=(float)(.5+uv*Math.sin(angle));
                 float horizon=StormSky.smooth((float)(y+.045)/.19f);
-                float edge=StormSky.smooth((float)(inner/.16));
+                float edge=StormSky.smooth((float)((inner+.14*r*inner*roll*3)/(.86-.39*near)));
                 GRID[j+5]=(float)(alpha*horizon*edge*(.86+.14*r*roll));
             }
         }
         for (int k=0;k<RINGS;k++) for (int i=0;i<SEGMENTS;i++) {
             int cur=k*SEGMENTS+i, next=k*SEGMENTS+(i+1)%SEGMENTS;
-            vertex(out,pose,cur); vertex(out,pose,next);
-            vertex(out,pose,next+SEGMENTS); vertex(out,pose,cur+SEGMENTS);
+            vertex(out,pose,cur,tint); vertex(out,pose,next,tint);
+            vertex(out,pose,next+SEGMENTS,tint); vertex(out,pose,cur+SEGMENTS,tint);
         }
     }
 
-    private static void vertex(VertexConsumer out, Matrix4f pose, int index) {
+    private static void vertex(VertexConsumer out, Matrix4f pose, int index, boolean tint) {
         int j=index*6;
+        if (tint) {
+            float d=GRID[j+3];
+            out.vertex(pose,GRID[j],GRID[j+1],GRID[j+2])
+                    .color((int)(147-78*d),(int)(147-104*d),(int)(174-81*d),(int)GRID[j+5]).endVertex();
+            return;
+        }
         out.vertex(pose,GRID[j],GRID[j+1],GRID[j+2]).color(255,255,255,(int)GRID[j+5])
                 .uv(GRID[j+3],GRID[j+4]).endVertex();
     }

@@ -31,6 +31,9 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
 
     private static final EntityDataAccessor<Boolean> DATA_SPLIT =
             SynchedEntityData.defineId(WitherStormPartEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> OUTER_ARM =
+            SynchedEntityData.defineId(WitherStormPartEntity.class, EntityDataSerializers.BOOLEAN);
+    void markOuterArm(){entityData.set(OUTER_ARM,true);}
 
     @Nullable
     private WitherStormEntity residentWitherStorm;
@@ -106,6 +109,7 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_SPLIT, false);
+        this.entityData.define(OUTER_ARM,false);
     }
 
     @Override
@@ -160,9 +164,9 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
         super.tick();
         this.stormOwnerResolved = false;
         StormJukeboxDance.tick(this, this);
-        if (this.getY() > 200.0D) {
+        if (!entityData.get(OUTER_ARM) && this.getY() > 200.0D) {
             this.setPos(this.getX(), 200.0D, this.getZ());
-        } else if (this.getY() < 0.0D) {
+        } else if (!entityData.get(OUTER_ARM) && this.getY() < 0.0D) {
             this.setPos(this.getX(), 0.0D, this.getZ());
         }
         if (this.level().isClientSide) {

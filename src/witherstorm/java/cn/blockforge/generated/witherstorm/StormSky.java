@@ -43,10 +43,12 @@ public final class StormSky {
     static final class Track {
         final StormEnvelope fx=new StormEnvelope();
         final StormTerrain terrain=new StormTerrain();
+        final StormMatter matter=new StormMatter();
         final StormBeam.Trace[] beams=new StormBeam.Trace[3];
         boolean missing;
         boolean distant;
         int seed() { return view.visualId().hashCode(); }
+        boolean liveCore(int now) {return !view.split() && !view.early() && !missing && now-seen<3*StormHorizon.INTERVAL;}
         StormHorizon.View view;
         Vec3 from;
         float yaw, fade, share, lastShare, lastFade, localWeight, lastLocalWeight;
@@ -63,6 +65,7 @@ public final class StormSky {
         }
         void update(StormHorizon.View next) {
             if (view.id()!=next.id()) {
+                matter.reset();
                 Arrays.fill(beams,null);
                 distant=false;
                 lastLocal=null; localWeight=lastLocalWeight=0;
@@ -75,7 +78,7 @@ public final class StormSky {
         }
         float growth() {
             return view.early() ? 0.14f+0.36f*smooth((view.size()-6000)/6500f)
-                    : (view.split()?0.45f:0.62f+0.38f*smooth((float)view.size()/WitherStormEntity.THUNDER_SIZE));
+                    : (view.split()?.5f:0.62f+0.38f*smooth((float)view.size()/WitherStormEntity.THUNDER_SIZE));
         }
     }
 
@@ -97,7 +100,12 @@ public final class StormSky {
         }
     }
 
+    static void transitionWorld(ClientLevel level) {
+        if(world!=level) {clear();world=level;}
+    }
+
     private static void clear() {
+        StormTransition.clear();
         TRACKS.clear(); DRAWN.clear(); world=null; strength=previous=0; ticks=0;
         dominant=null;
         skyWeight=previousSkyWeight=0;
@@ -121,6 +129,7 @@ public final class StormSky {
         float strongest=0, strongestSky=0, bestScore=0;
         Track next=null;
         Vec3 pos=mc.gameRenderer.getMainCamera().getPosition();
+        boolean core=TRACKS.values().stream().anyMatch(t->t.liveCore(ticks));
         for (Iterator<Track> it=TRACKS.values().iterator();it.hasNext();) {
             Track t=it.next();
             boolean gone=t.missing || ticks-t.seen>=3*StormHorizon.INTERVAL;
@@ -129,19 +138,22 @@ public final class StormSky {
             t.lastLocalWeight=t.localWeight;
             var local=world.getEntity(t.view.id());
             boolean tracked=local!=null && local.isAlive();
-            if(!t.view.early() && StormVisualConfig.orbitLimit()>0 && StormVisualConfig.DEBRIS.get()!=0) {
+            if((!t.view.early() || t.view.size()>=12250) && StormVisualConfig.orbitLimit()>0 && StormVisualConfig.DEBRIS.get()!=0) {
                 t.terrain.tick(world,tracked?local.position():t.pos(0),StormDebris.radius(t.view.maxHealth(),t.view.split()),gone);
+                t.matter.tick(t,tracked?local.position():t.pos(0),gone,world.getGameTime());
             }
             if (tracked) t.lastLocal=local.position();
             t.localWeight=Mth.clamp(t.localWeight+(tracked ? .1f : -.1f),0,1);
             t.fade=t.fx.sky.value;
             if (t.fx.finished()) {it.remove();continue;}
+            if(core && t.view.split()) continue;
+            if(gone && t.view.split() && t.share==0) continue;
             float g=t.growth();
             float distance=(float)t.pos(0).distanceTo(pos);
             strongest=Math.max(strongest,t.fx.fog.sample(1)*g*smooth(1-distance/(320+600*g)));
             float horizontal=(float)t.skyCenter(0).subtract(pos).horizontalDistance();
             strongestSky=Math.max(strongestSky,smooth(t.fade)*g*smooth(1-horizontal/(320+600*g)));
-            float score=t.fade*g*StormDome.visibility(horizontal)/(128+horizontal);
+            float score=gone && core ? 0 : t.fade*g*StormDome.visibility(horizontal)/(128+horizontal);
             // 两只风暴交错时保留当前主导者，直到另一只明显占优。
             if (dominant==t) score*=1.15f;
             if (score>bestScore) { bestScore=score; next=t; }
@@ -185,6 +197,7 @@ public final class StormSky {
     public static void render(RenderLevelStageEvent e) {
         if (e.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES && world!=null && world==Minecraft.getInstance().level) {
             try {
+                StormTransition.render(SKY,e.getPoseStack(),e.getCamera().getPosition(),e.getPartialTick());
                 for (Track t:TRACKS.values()) {
                     if (t.fx.lost==0 || t.fx.lost>100) continue;
                     Vec3 at=t.lastLocal!=null?t.lastLocal:t.view.pos();
@@ -216,7 +229,7 @@ public final class StormSky {
                     for (Track t:TRACKS.values()) {
                         float opacity=smooth(Math.min(Mth.lerp(partial,t.lastShare,t.share),Mth.lerp(partial,t.lastFade,t.fade)));
                         if (opacity<=0) continue;
-                        StormDome.draw(SKY,pose.last().pose(),t.skyCenter(partial).subtract(eye),t.growth(),opacity,phase,pass==0);
+                        StormDome.draw(SKY,pose.last().pose(),t.skyCenter(partial).subtract(eye),t.growth(),opacity*(t.view.split()?.5f:1),phase,pass==0);
                     }
                 }
             }

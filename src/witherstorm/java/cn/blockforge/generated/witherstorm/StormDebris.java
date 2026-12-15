@@ -46,10 +46,11 @@ final class StormDebris {
     // 按实际顶点而不是方块数量限流。为光束与近处本体预留独立份额。
     private static int bodyLeft,streamLeft,farLeft;
     static void beginFrame() {
+        StormMatter.beginFrame();
         bodyLeft=144000; streamLeft=72000; farLeft=36000;
     }
 
-    private static float random(int n) {
+    static float random(int n) {
         n ^= n>>>16; n*=0x7feb352d; n^=n>>>15; n*=0x846ca68b; n^=n>>>16;
         return (n>>>8)*0x1.0p-24f;
     }
@@ -63,7 +64,7 @@ final class StormDebris {
         float finalStage=StormSky.smooth((float)(size-WitherStormEntity.THUNDER_SIZE)/
                 (WitherStormEntity.FISSION_SIZE-WitherStormEntity.THUNDER_SIZE));
         float lod=1-.86f*StormSky.smooth((float)(distance-90)/650);
-        return Math.round(1.4f*limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
+        return Math.round(1.4f*limit*(split?.5f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
     }
     // 三段连续轨迹：外部捕获、斜向绕行、向内收紧。不同碎块的倾角和速度不共用。
     static double phase(int key,double time) { return time/(300+random(key+1)*420)+random(key+2); }
@@ -75,7 +76,8 @@ final class StormDebris {
         boolean low=random(key+17)<.45f;
         float band=low?Math.min(radius,38+random(key+18)*radius*.42f):radius;
         float r=band*(1.08f+.54f*random(key+5)+.65f*(1-enter))*(1-.92f*absorb);
-        float y=band*((low?-.31f:.38f)+.88f*random(key+6)+(.14f+.34f*random(key+7))*Mth.sin(a+random(key+8)*Mth.TWO_PI)
+        // 轨道倾角按内外带共享，团簇只在其附近浮动。烟雾用同一函数回溯。
+        float y=band*((low?-.31f:.38f)+.14f*(random(key+6)-.5f)+(.34f+.14f*random(key+7))*Mth.sin(a+(low?0:Mth.PI))
                 -.98f*(1-enter)-.32f*absorb);
         // 让一部分邻近碎块沿同一条轨道成团移动，组内有独立尺度、偏角和垂向偏移。
         float angle=a+.17f*random(key+24);
@@ -89,17 +91,20 @@ final class StormDebris {
         StormSky.Track track=StormSky.active(storm.getId());
         if(track==null) return;
         double distance=storm.getPosition(partial).distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        swarm(buffers.getBuffer(Materials.TYPE),pose.last().pose(),track.seed(),storm.getSize(),storm.getMaxHealth(),
+        Matrix4f m=track.matter.shift(pose.last().pose(),partial);
+        swarm(buffers.getBuffer(Materials.TYPE),m,track.seed(),storm.getSize(),storm.getMaxHealth(),
                 storm.doesntContainACommandBlock(),storm.level().getGameTime()+(double)partial,distance,limit,track.fx.debris.sample(partial),false,0,track.terrain);
+        track.matter.draw(buffers,m,track,storm.level().getGameTime()+(double)partial,distance,track.fx.debris.sample(partial),0,false);
     }
     static void remnant(MultiBufferSource buffers,Matrix4f pose,StormSky.Track t,Vec3 delta,float partial,long now) {
         int limit=StormVisualConfig.orbitLimit();
         if(limit==0 || StormVisualConfig.DEBRIS.get()==0 || t.view.early()) return;
         float fade=t.fx.debris.sample(partial);
         if(fade<=0) return;
-        Matrix4f m=new Matrix4f(pose).translate((float)delta.x,(float)delta.y,(float)delta.z);
+        Matrix4f m=t.matter.shift(new Matrix4f(pose).translate((float)delta.x,(float)delta.y,(float)delta.z),partial);
         swarm(buffers.getBuffer(Materials.TYPE),m,t.seed(),t.view.size(),t.view.maxHealth(),t.view.split(),
                 now+(double)partial,delta.length(),limit,fade,false,t.fx.lost-1+partial,t.terrain);
+        t.matter.draw(buffers,m,t,now+(double)partial,delta.length(),fade,t.fx.lost-1+partial,false);
     }
     static void horizon(MultiBufferSource buffers,PoseStack pose,StormSky.Track track,Vec3 offset,float fade,double time) {
         StormHorizon.View v=track.view;
@@ -108,7 +113,9 @@ final class StormDebris {
         double d=offset.length();
         float scale=(float)Math.min(1,16/d);
         Matrix4f matrix=new Matrix4f(pose.last().pose()).scale(scale).translate((float)offset.x,(float)offset.y,(float)offset.z);
+        matrix=track.matter.shift(matrix,(float)(time-Math.floor(time)));
         swarm(buffers.getBuffer(Materials.TYPE),matrix,v.visualId().hashCode(),v.size(),v.maxHealth(),v.split(),time,d,limit,fade,true,0,track.terrain);
+        track.matter.draw(buffers,matrix,track,time,d,fade,0,true);
     }
     static void swarm(VertexConsumer out,Matrix4f base,int id,int size,float hp,boolean split,double time,
             double distance,int limit,float fade,boolean far,float drop,StormTerrain terrain) {

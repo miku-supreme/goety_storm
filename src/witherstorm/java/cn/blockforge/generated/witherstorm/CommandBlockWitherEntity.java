@@ -723,27 +723,30 @@ public class CommandBlockWitherEntity extends Summoned
         }
     }
 
-    private void evolveIntoStorm() {
+    boolean evolveIntoStorm() {
+        if(level().isClientSide || !isAlive()) return false;
         WitherStormEntity storm = WitherStormEntities.WITHER_STORM.get().create(this.level());
         if (storm == null) {
-            return;
+            return false;
         }
         storm.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
         storm.setNoAi(this.isNoAi());
-        this.level().addFreshEntity(storm);
         LivingEntity owner = this.getTrueOwner();
         if (owner != null) {
             storm.setTrueOwner(owner);
         }
+        storm.grow(WitherStormEntity.MIN_SIZE);
+        if(!this.level().addFreshEntity(storm)) return false;
+        StormHorizon.transition(this,storm,false,false);
         for (WitherSkeletonServant servant : this.level().getEntitiesOfClass(
                 WitherSkeletonServant.class, this.getBoundingBox().inflate(256.0D))) {
             if (servant.isAlive() && servant.getTrueOwner() == this) {
                 servant.setTrueOwner(storm);
             }
         }
-        storm.grow(WitherStormEntity.MIN_SIZE);
         this.grow(0);
         this.discard();
+        return true;
     }
 
     private Vec3 pullVector(Entity target, double eyeY, double factor) {

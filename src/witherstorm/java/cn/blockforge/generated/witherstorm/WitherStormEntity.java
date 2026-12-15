@@ -625,19 +625,24 @@ public class WitherStormEntity extends Summoned
         this.spawnFission();
     }
 
-    private void spawnFission() {
+    boolean spawnFission() {
+        if (doesntContainACommandBlock() || !isAlive() || level().isClientSide) return false;
         WitherStormEntity fission = WitherStormEntities.WITHER_STORM.get().create(this.level());
         if (fission == null) {
-            return;
+            return false;
         }
         fission.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
         fission.setNotContainingACommandBlock(true);
         fission.setTrueOwner(this.getTrueOwner());
         fission.setDeltaMovement(this.random.nextDouble() - 0.5D, fission.getDeltaMovement().y,
                 this.random.nextDouble() - 0.5D);
-        this.level().addFreshEntity(fission);
-        this.grow(this.getSize() - MIN_SIZE);
+        if(!this.level().addFreshEntity(fission)) return false;
+        this.grow(Math.max(MIN_SIZE,this.getSize() - MIN_SIZE));
+        StormHorizon.transition(this,fission,true,false);
+        return true;
     }
+
+    private final WitherStormTentacleEntity[] growthArms=new WitherStormTentacleEntity[StormGrowthArms.REAL];
 
     private List<WitherStormPartEntity> allParts() {
         List<WitherStormPartEntity> parts = new java.util.ArrayList<>(10);
@@ -649,6 +654,7 @@ public class WitherStormEntity extends Summoned
                 parts.add(part);
             }
         }
+        for(var arm:growthArms) if(arm!=null) parts.add(arm);
         return parts;
     }
 
@@ -666,6 +672,7 @@ public class WitherStormEntity extends Summoned
         this.tentacle5 = null;
         this.tentacledevourer1 = null;
         this.tentacledevourer2 = null;
+        java.util.Arrays.fill(growthArms,null);
     }
 
     private void tickParts() {
@@ -685,6 +692,7 @@ public class WitherStormEntity extends Summoned
 
         float yaw = this.getYHeadRot();
         float rot = yaw * 0.017453292F;
+        tickGrowthArms(yaw);
         float oned = Mth.sin(rot);
         float twod = Mth.cos(rot);
         double px = this.getX();
@@ -746,6 +754,33 @@ public class WitherStormEntity extends Summoned
             this.setPos(this.getX(), 200.0D, this.getZ());
         } else if (this.getY() < 0.0D) {
             this.setPos(this.getX(), 0.0D, this.getZ());
+        }
+    }
+
+    private void tickGrowthArms(float yaw) {
+        float hp=getMaxHealth();
+        var transform=StormGrowthArms.transform(hp,getSize(),isShiftKeyDown(),tickCount);
+        for(int i=0;i<growthArms.length;i++) {
+            if(doesntContainACommandBlock() || StormGrowthArms.growth(i,hp)<1) {
+                if(growthArms[i]!=null) growthArms[i].discard();
+                growthArms[i]=null;
+                continue;
+            }
+            float heading=StormGrowthArms.heading(i,yaw);
+            double s=StormStrikingTentacle.armScale(false,false);
+            Vec3 p=position().add(StormGrowthArms.offset(transform,i,yaw))
+                    .subtract(Vec3.directionFromRotation(0,heading).scale(2*s)).add(0,-2.001*s,0);
+            if(!level().hasChunkAt(BlockPos.containing(p))) {
+                if(growthArms[i]!=null) growthArms[i].discard();
+                growthArms[i]=null;
+                continue;
+            }
+            if(growthArms[i]!=null && growthArms[i].isRemoved() && !growthArms[i].isDeadOrDying()) growthArms[i]=null;
+            var arm=growthArms[i]=ensureTentacle(growthArms[i],100);
+            if(arm==null) continue;
+            arm.markOuterArm();
+            placeTentacle(arm,p.x,p.y,p.z,heading);
+            arm.setInvisible(getHealth()<=9000);
         }
     }
 

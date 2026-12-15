@@ -28,6 +28,8 @@ final class StormTerrain {
     }
     record Material(Layer[] faces,Layer[] overlays) {}
     private final Sample[][] columns=new Sample[COLUMNS][];
+    record Ground(BlockPos pos,boolean water,boolean lava,int color) {}
+    final Ground[] groundPoints=new Ground[COLUMNS];
     private final Map<Sample,Material> baked=new HashMap<>();
     private Sample[] pool=new Sample[0], assigned=new Sample[0];
     private long[] generations=new long[0];
@@ -62,17 +64,26 @@ final class StormTerrain {
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos(x,top,z);
         if(!world.hasChunkAt(pos)) return;
         Sample[] found=new Sample[3];
+        BlockPos liquid=null;
+        boolean lava=false;
+        groundPoints[i]=null;
         int count=0,ground=0;
         for(int y=top;y>=world.getMinBuildHeight();y--) {
             pos.setY(y);
             BlockState s=world.getBlockState(pos);
+            if(liquid==null && !s.getFluidState().isEmpty()) {
+                liquid=pos.immutable(); lava=s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
+            }
             if(roof) {
                 if(s.isAir() || !s.getFluidState().isEmpty()) roof=false;
                 continue;
             }
             if(!valid(world,pos,s)) continue;
             if(count>0 && y<ground-6) break;
-            if(count==0) ground=y;
+            if(count==0) {
+                ground=y;
+                groundPoints[i]=new Ground(liquid==null?pos.immutable():liquid,liquid!=null&&!lava,lava,s.getMapColor(world,pos).col);
+            }
             // 地表、浅层和下部基质，海床不按水面高度截断。
             if(count==2 && y>ground-6 && world.dimension()!=Level.END) continue;
             found[count++]=new Sample(s,pos.immutable());

@@ -26,8 +26,8 @@ public final class StormHorizon {
     private static final Map<ServerLevel, Set<LivingEntity>> ACTIVE = new WeakHashMap<>();
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "2",
-            "2"::equals, "2"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "3",
+            "3"::equals, "3"::equals);
     private static final String VISUAL_ID="goety_storm:visual_id";
     private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -66,7 +66,24 @@ public final class StormHorizon {
         }
     }
 
+    record Transition(ResourceLocation dimension,int source,int result,Vec3 pos,float yaw,boolean split,boolean preview) {
+        void write(FriendlyByteBuf b) {
+            b.writeResourceLocation(dimension);b.writeVarInt(source);b.writeVarInt(result);
+            b.writeDouble(pos.x);b.writeDouble(pos.y);b.writeDouble(pos.z);b.writeFloat(yaw);b.writeBoolean(split);b.writeBoolean(preview);
+        }
+        static Transition read(FriendlyByteBuf b) {
+            return new Transition(b.readResourceLocation(),b.readVarInt(),b.readVarInt(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat(),b.readBoolean(),b.readBoolean());
+        }
+    }
+    static void transition(LivingEntity source,LivingEntity result,boolean split,boolean preview) {
+        Transition packet=new Transition(source.level().dimension().location(),source.getId(),result.getId(),source.position(),source.yBodyRot,split,preview);
+        for(ServerPlayer p:((ServerLevel)source.level()).players()) if(p.distanceToSqr(source)<RANGE*RANGE)
+            CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
+    }
     static void register() {
+        CHANNEL.messageBuilder(Transition.class,1,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(Transition::write).decoder(Transition::read)
+                .consumerMainThread((packet,context)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->StormTransition.accept(packet))).add();
         CHANNEL.messageBuilder(Snapshot.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(Snapshot::write).decoder(Snapshot::read)
                 .consumerMainThread((packet, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -115,7 +132,8 @@ public final class StormHorizon {
             List<View> views = set == null ? List.of() : set.stream().filter(e -> e.level() == level && e.isAlive()
                     && !e.isInvisible() && e.position().subtract(player.position()).horizontalDistanceSqr() < RANGE * RANGE
                     && (!(e instanceof CommandBlockWitherEntity c) || c.getSize() >= 6000))
-                    .sorted(Comparator.comparingDouble(e -> e.position().subtract(player.position()).horizontalDistanceSqr()))
+                    .sorted(Comparator.comparingInt((LivingEntity e)->e instanceof WitherStormEntity s && !s.doesntContainACommandBlock()?0:1)
+                            .thenComparingDouble(e -> e.position().subtract(player.position()).horizontalDistanceSqr()))
                     .limit(LIMIT).map(View::new).toList();
             if (views.isEmpty() && !WATCHING.remove(player)) continue;
             if (!views.isEmpty()) WATCHING.add(player);

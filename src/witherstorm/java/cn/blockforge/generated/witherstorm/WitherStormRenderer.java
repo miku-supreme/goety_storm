@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
 public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, WitherStormModel> {
+    private final net.minecraft.client.model.geom.ModelPart extra;
+    private final StormTentacleMotion motion;
 
     static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "textures/entity/wither_storm.png");
@@ -16,6 +18,8 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
 
     public WitherStormRenderer(EntityRendererProvider.Context context) {
         super(context, new WitherStormModel(context.bakeLayer(WitherStormModel.LAYER)), 16.0F);
+        extra=context.bakeLayer(WitherStormTentacleModel.LAYER);
+        motion=new StormTentacleMotion(extra,false);
         this.addLayer(new WitherStormBodyLayer(this,
                 context.bakeLayer(WitherStormBodyModel.LAYER)));
     }
@@ -26,6 +30,22 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
         super.render(storm,yaw,partial,pose,buffers,light);
         if (!storm.isInvisible() && storm.isAlive() && !StormSky.drawnInSky(storm)) {
             StormDebris.body(storm,partial,pose,buffers);
+            if(!storm.doesntContainACommandBlock() && storm.getHealth()>9000) {
+                float facing=net.minecraft.util.Mth.rotLerp(partial,storm.yBodyRotO,storm.yBodyRot);
+                var transform=StormGrowthArms.transform(storm.getMaxHealth(),storm.getSize(),storm.isShiftKeyDown(),storm.tickCount+partial);
+                var out=buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TEXTURE_OUTER));
+                for(int i=StormGrowthArms.REAL;i<StormGrowthArms.SLOTS;i++) {
+                    float s=StormGrowthArms.growth(i,storm.getMaxHealth())*StormStrikingTentacle.armScale(false,false);
+                    if(s<=0) continue;
+                    var p=StormGrowthArms.offset(transform,i,facing);
+                    pose.pushPose();pose.translate(p.x,p.y,p.z);
+                    pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180-StormGrowthArms.heading(i,facing)));
+                    pose.scale(-s,-s,s);
+                    motion.apply(storm.getId()*31+i,storm.level().getGameTime()+(double)partial);
+                    extra.render(pose,out,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+                    pose.popPose();
+                }
+            }
         }
     }
 
@@ -41,6 +61,8 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
 
     @Override
     protected void scale(WitherStormEntity storm, PoseStack poseStack, float partialTick) {
+        float birth=StormTransition.scale(storm,partialTick);
+        if(birth<1) poseStack.scale(birth,birth,birth);
         if (storm.doesntContainACommandBlock()) {
             poseStack.scale(WitherStormEntity.SPLIT_SCALE, WitherStormEntity.SPLIT_SCALE,
                     WitherStormEntity.SPLIT_SCALE);

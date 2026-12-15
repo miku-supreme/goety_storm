@@ -61,6 +61,19 @@ final class StormSilhouette {
             paint(tentacle,pose,out,fade);
             pose.popPose();
         }
+        if(!v.split()) {
+            var transform=StormGrowthArms.transform(v.maxHealth(),v.size(),v.shifting(),(float)(time%24000));
+            for(int i=0;i<StormGrowthArms.SLOTS;i++) {
+                float g=StormGrowthArms.growth(i,v.maxHealth())*StormStrikingTentacle.armScale(false,false);
+                if(g<=0) continue;
+                var point=transform.transformPosition(StormGrowthArms.local(i));
+                pose.pushPose();pose.translate(point.x,point.y,point.z);
+                pose.mulPose(Axis.YP.rotationDegrees(-StormGrowthArms.heading(i,0)));
+                pose.scale(g,g,g);
+                motion.apply(v.id()*31+i,time);
+                paint(tentacle,pose,out,fade);pose.popPose();
+            }
+        }
         pose.popPose();
     }
     private static void paint(ModelPart model,PoseStack pose,VertexConsumer out,float fade) {

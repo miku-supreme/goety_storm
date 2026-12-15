@@ -29,6 +29,8 @@ public final class WitherStormCommand {
         dispatcher.register(Commands.literal("goety_storm")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("witherstorm")
+                        .then(Commands.literal("split").executes(c->transition(c,true,false)))
+                        .then(Commands.literal("preview").then(Commands.literal("split").executes(c->transition(c,true,true))))
                         .then(Commands.literal("info")
                                 .executes(WitherStormCommand::stormInfo))
                         .then(Commands.literal("add")
@@ -42,6 +44,8 @@ public final class WitherStormCommand {
                                 .then(Commands.literal("split")
                                         .executes(context -> stormClean(context, true)))))
                 .then(Commands.literal("commandblockwither")
+                        .then(Commands.literal("evolve").executes(c->transition(c,false,false)))
+                        .then(Commands.literal("preview").then(Commands.literal("evolve").executes(c->transition(c,false,true))))
                         .then(Commands.literal("info")
                                 .executes(WitherStormCommand::commandBlockWitherInfo))
                         .then(Commands.literal("add")
@@ -50,6 +54,22 @@ public final class WitherStormCommand {
                         .then(Commands.literal("set")
                                 .then(Commands.argument("size", IntegerArgumentType.integer(0))
                                         .executes(context -> commandBlockWitherGrow(context, false))))));
+    }
+
+    private static int transition(CommandContext<CommandSourceStack> context,boolean split,boolean preview) {
+        CommandSourceStack src=context.getSource();
+        Vec3 p=src.getPosition();
+        var entity=src.getLevel().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,searchArea(src),
+                e->e.isAlive() && e.distanceToSqr(p)<=SEARCH_RADIUS*SEARCH_RADIUS && (split?
+                    e instanceof WitherStormEntity storm && !storm.doesntContainACommandBlock():e instanceof CommandBlockWitherEntity))
+                .stream().min(java.util.Comparator.comparingDouble(e->e.distanceToSqr(p))).orElse(null);
+        if(entity==null) {src.sendFailure(Component.literal(split?"128 格内没有完整凋灵风暴。":"128 格内没有命令方块凋灵。"));return 0;}
+        if(preview) StormHorizon.transition(entity,entity,split,true);
+        else if(!(split?((WitherStormEntity)entity).spawnFission():((CommandBlockWitherEntity)entity).evolveIntoStorm())) {
+            src.sendFailure(Component.literal("新实体未能加入世界。"));return 0;
+        }
+        src.sendSuccess(()->Component.literal((preview?"仅预览：":"已触发：")+(split?"凋灵风暴分裂":"命令方块凋灵进化")),!preview);
+        return 1;
     }
 
     private static int stormGrow(CommandContext<CommandSourceStack> context, boolean add) {

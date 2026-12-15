@@ -623,7 +623,9 @@ public class CommandBlockWitherEntity extends Summoned
                 || target.getHealth() <= 0.0F) {
             return;
         }
-        if (!(target instanceof WitherStormEntity)) {
+        StormBeamVolume beam=StormBeamVolume.of(this,true,false);
+        if (!(target instanceof WitherStormEntity) && !isInvisible()
+                && beam.intersects(target.getBoundingBox()) && beam.unobstructed(this,target)) {
             if (!this.level().isClientSide) {
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, -1, 1));
             }

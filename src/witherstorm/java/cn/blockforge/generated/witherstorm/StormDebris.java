@@ -133,7 +133,7 @@ final class StormDebris {
         Matrix4f matrix=new Matrix4f();
         Vector3f point=new Vector3f();
         for(int i=0;i<count;i++) {
-            if((far?farLeft:bodyLeft)<8) break;
+            if((far?farLeft:bodyLeft)<24) break;
             int key=id*0x9e3779b9+i*137;
             float visible=appearance(key,fade);
             if(visible<=.004f) continue;
@@ -149,8 +149,8 @@ final class StormDebris {
             scale*=StormSky.smooth((count-i)/8f);
             if(scale<.025f) continue;
             float detail=random(key+30);
-            int shape=far || distance>320 || detail<.56f ? -1 : detail<.82f ? 0 : shape(key,distance);
-            int cost=shape<0?8:MESH[shape].length*4;
+            int shape=far || distance>320 || detail<.82f ? 0 : shape(key,distance);
+            int cost=MESH[shape].length*4;
             if(far) { if(cost>farLeft) continue; farLeft-=cost; }
             else { if(cost>bodyLeft) continue; bodyLeft-=cost; }
             if(far) scale*=1.28f;
@@ -174,10 +174,8 @@ final class StormDebris {
         int count=beamBudget(density,distance,trace.length()*trace.scale());
         if(count==0) return;
         Matrix4f inverse=new Matrix4f(trace.local()).invert();
-        Materials.refresh();
-        VertexConsumer out=buffers.getBuffer(Materials.TYPE);
-        stream(out,base,inverse,trace.center(),StormVisualConfig.orbitLimit()==0?0:trace.radius(),count,
-                trace.seed(),time,trace.length(),trace.start(),trace.scale(),distance,fade,drop);
+        stream(buffers.getBuffer(StormLayers.LIGHT),base,inverse,count,trace.seed(),time,
+                trace.length(),trace.start(),trace.scale(),fade,drop);
     }
 
     static int beamBudget(int density,double distance,float length) {
@@ -186,43 +184,34 @@ final class StormDebris {
         return Math.round(.4f*Math.min(Math.round(16*density*lod),(int)(length*2)));
     }
 
-    static void stream(VertexConsumer out,Matrix4f base,Matrix4f inverse,Vec3 center,float r,int count,
-            int id,double time,float length,float start,float scale,double distance,float fade,float drop) {
-        Matrix4f matrix=new Matrix4f();
-        Vector3f point=new Vector3f(),dest=new Vector3f();
+    static void stream(VertexConsumer out,Matrix4f base,Matrix4f inverse,int count,
+            int id,double time,float length,float start,float scale,float fade,float drop) {
+        Vector3f point=new Vector3f();
+        float slope=StormBeamVolume.slope(length*scale);
         Vector3f gravity=inverse.transformDirection(new Vector3f(0,-1,0));
         for(int i=0;i<count && streamLeft>=8;i++) {
             int key=id*0x9e3779b9+i*137;
             float visible=appearance(key,fade);
             if(visible<=.004f) continue;
             float t=cycle((time-.01*drop*drop)/(86+random(key+2)*68)+random(key+3));
-            float progress=r<=0?t:Math.min(t/.84f,1);
+            float progress=t;
             float z=length*(1-progress)* (1+.28f*progress);
-            float width=start+z*StormBeam.SLOPE;
+            float width=start+z*slope;
             float a=random(key+5)*Mth.TWO_PI+progress*(2+random(key+6)*4);
             float x=Mth.cos(a),y=Mth.sin(a);
             float radial=width*(.10f+.78f*random(key+7))/Math.max(Math.abs(x),Math.abs(y));
             point.set(radial*x,radial*y,-z);
-            float join=0;
-            if(r>0 && t>.76f) {
-                join=StormSky.smooth((t-.76f)/.24f);
-                // 沿当前碎块自己的生命周期入轨，不使用另一条会独立回绕的时间线。
-                float arc=random(key+11)*Mth.TWO_PI+join*2.4f;
-                float band=Math.min(r,38)*(1.08f+.54f*random(key+5));
-                dest.set(band*Mth.cos(arc),band*(.15f+random(key+7)*.65f*join),band*Mth.sin(arc));
-                dest.add((float)center.x,(float)center.y,(float)center.z);
-                inverse.transformPosition(dest);
-                point.lerp(dest,join);
-            }
             float envelope=StormSky.smooth(t/.055f)*StormSky.smooth((1-t)/.075f);
             if(drop>0) point.fma(drop*drop*(.003f+.005f*random(key+25)),gravity);
-            int shape=distance>175 || random(key+17)<.28f ? -1 : shape(key,distance);
-            float s=Math.min((.46f+random(key+9)*1.68f)/scale,width*(shape==0?.9f:.54f)+join)*envelope;
-            if(s<.02f) continue;
-            int cost=shape<0?8:MESH[shape].length*4;
-            if(cost>streamLeft) continue;
-            streamLeft-=cost;
-            block(out,matrix.set(base),point,key,s,time,shape,1-join,false,visible);
+            float half=(.045f+.08f*random(key+9))*envelope;
+            if(half<.001f) continue;
+            base.transformPosition(point);
+            boolean bright=random(key+17)>.5f;
+            for(int j=0;j<4;j++) {
+                out.vertex(point.x+((j==1||j==2)?half:-half),point.y+(j>=2?half:-half),point.z)
+                        .color(bright?250:91,bright?222:37,bright?255:142,(int)(visible*215)).endVertex();
+            }
+            streamLeft-=4;
         }
     }
 
@@ -231,13 +220,11 @@ final class StormDebris {
         float angle=cycle(time/(73+random(key+13)*221)+random(key+14))*Mth.TWO_PI;
         m.translate(point).rotateY(angle).rotateX(random(key+15)*Mth.TWO_PI).rotateZ(angle).scale(size);
         float[] uv=UV[Math.floorMod(key,UV.length)];
-        Face[] mesh=MESH[Math.max(0,shape)];
+        Face[] mesh=MESH[shape];
         for(int faceIndex=0;faceIndex<mesh.length;faceIndex++) {
-            if(shape<0 && faceIndex!=0 && faceIndex!=4) continue;
             Face face=mesh[faceIndex];
             int[] f=FACE[face.side];
             float x=face.x+f[0],y=face.y+f[1],z=face.z+f[2];
-            if(shape<0) { if(face.side==0) x=0; else z=0; }
             float shade=SHADE[face.side];
             int red=(int)(shade*(far?24:142+34*violet)),green=(int)(shade*(far?13:125-26*violet)),blue=(int)(shade*(far?34:166+89*violet));
             for(int i=0;i<4;i++) {

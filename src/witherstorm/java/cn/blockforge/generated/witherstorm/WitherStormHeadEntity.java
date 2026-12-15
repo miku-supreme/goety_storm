@@ -65,10 +65,13 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             LivingEntity target = mob.getTarget();
             tracking = target != null && target.isAlive() && !mob.isInvisible() && !mob.isAlliedTo(target);
             if (tracking) {
-                // 保留原头部的水平转速和远程攻击的俯仰转速，但从上一刻角度继续转。
-                setLookAt(target, 20.0F, 30.0F);
+                setLookAt(target, 3.0F, 3.0F);
             }
+            float yaw=mob.getYHeadRot(), pitch=mob.getXRot();
             super.tick();
+            // 还要限制原版回正和导航夹角修正，骑乘分支在上面直接返回。
+            mob.setYHeadRot(Mth.approachDegrees(yaw,mob.getYHeadRot(),3.0F));
+            mob.setXRot(Mth.approachDegrees(pitch,mob.getXRot(),3.0F));
         }
 
         @Override
@@ -79,8 +82,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         @Override
         protected java.util.Optional<Float> getYRotD() {
             // 目标穿过轴线时水平朝向没有稳定解，保持当前偏航，俯仰仍继续追踪。
-            if (tracking && Math.abs(wantedY - mob.getEyeY()) > BEAM_RADIUS
-                    && Math.hypot(wantedX - mob.getX(), wantedZ - mob.getZ()) < BEAM_RADIUS * 0.5) {
+            if (tracking && Math.abs(wantedY - mob.getEyeY()) > AXIS_EPSILON
+                    && Math.hypot(wantedX - mob.getX(), wantedZ - mob.getZ()) < AXIS_EPSILON * 0.5) {
                 return java.util.Optional.empty();
             }
             return super.getYRotD();
@@ -203,7 +206,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 }
             }
             if (primary != null && primary.getHealth() > 0.0F) {
-                if (!(primary instanceof Mob mob) || !mob.isInvulnerable()) {
+                if (beamHits.contains(primary) && (!(primary instanceof Mob mob) || !mob.isInvulnerable())) {
                     if (!StormBeamDamage.isBoss(primary)) {
                         MobEffectInstance wither = new MobEffectInstance(MobEffects.WITHER,
                                 -1, 1);
@@ -211,7 +214,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                             primary.addEffect(wither, this);
                         }
                     }
-                    this.pullTargetNeighbours(primary);
+                    this.pullTargetNeighbours(primary,beamHits);
                     this.tickTargetSpecial(primary);
                 }
                 if (this.distanceToSqr(primary) < 512.0D) {
@@ -285,9 +288,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         }
     }
 
-    private static final double BEAM_REACH = 128.0D;
-
-    private static final double BEAM_RADIUS = 1.5D;
+    private static final double AXIS_EPSILON = 1.5D;
 
     private static final int BEAM_DEBUFF_INTERVAL = 10;
 
@@ -302,28 +303,17 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     private static final String KEY_BEAM_PULL_START = "goety_storm:beam_pull_start";
     private static final String KEY_BEAM_PULL_LAST = "goety_storm:beam_pull_last";
 
-    private Vec3 beamOrigin() {
-        return new Vec3(this.getX(), this.getY() + this.partEyeHeight(), this.getZ())
-                .add(this.beamDirection().scale(2.0D));
-    }
-
-    private Vec3 beamDirection() {
-        return Vec3.directionFromRotation(this.getXRot(), this.getYHeadRot());
-    }
-
     private List<LivingEntity> findBeamTargets() {
-        Vec3 origin = this.beamOrigin();
-        Vec3 end = origin.add(this.beamDirection().scale(BEAM_REACH));
-        AABB sweep = new AABB(origin, end).inflate(BEAM_RADIUS + 2.0D);
+        StormBeamVolume volume=StormBeamVolume.of(this,false,isSplitting());
+        Vec3 origin=volume.origin;
         Player rider = this.getRider();
         List<LivingEntity> hits = new ArrayList<>();
-        for (LivingEntity candidate : this.level().getEntitiesOfClass(LivingEntity.class, sweep,
+        for (LivingEntity candidate : this.level().getEntitiesOfClass(LivingEntity.class, volume.bounds,
                 e -> e != this && e != rider && e.isAlive() && !e.isSpectator()
                         && !this.isAlliedTo(e)
                         && !(e instanceof WitherStormPartEntity)
                         && !(e instanceof WitherStormEntity))) {
-            AABB box = candidate.getBoundingBox().inflate(BEAM_RADIUS);
-            if (box.contains(origin) || box.clip(origin, end).isPresent()) {
+            if (volume.intersects(candidate.getBoundingBox()) && volume.unobstructed(this,candidate)) {
                 hits.add(candidate);
             }
         }
@@ -396,11 +386,12 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         }
     }
 
-    private void pullTargetNeighbours(LivingEntity target) {
+    private void pullTargetNeighbours(LivingEntity target,List<LivingEntity> hits) {
         WitherStormEntity storm = this.getResidentWitherStorm();
         double radius = 4.0D + (storm != null ? storm.getSize() / 25000.0D : 0.0D);
-        for (LivingEntity other : this.level().getEntitiesOfClass(LivingEntity.class,
-                target.getBoundingBox().inflate(radius))) {
+        AABB area=target.getBoundingBox().inflate(radius);
+        for (LivingEntity other : hits) {
+            if (!area.intersects(other.getBoundingBox())) continue;
             if (other == target || !other.isAlive() || this.isAlliedTo(other)
                     || other instanceof WitherStormPartEntity || other instanceof WitherStormEntity) {
                 continue;

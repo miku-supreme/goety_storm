@@ -18,7 +18,7 @@ final class WitherStormTractorBeamLayer extends RenderLayer<WitherStormHeadEntit
         this.getParentModel().root().getChild("back_mouth").translateAndRotate(pose);
         // 面部前侧 UV 从 (8,104) 起，眼睛占 (24,116) 到 (32,124) 共九像素。
         pose.translate(.5/16, -11.5/16, -3.76);
-        StormBeam.draw(pose, buffers, head, partial, 128, 4.5f/16);
+        StormBeam.draw(pose, buffers, head, partial, StormBeamVolume.REACH, StormBeamVolume.START);
         pose.popPose();
     }
 }

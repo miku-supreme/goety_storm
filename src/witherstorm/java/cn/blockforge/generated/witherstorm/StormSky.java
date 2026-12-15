@@ -42,6 +42,7 @@ public final class StormSky {
 
     static final class Track {
         final StormEnvelope fx=new StormEnvelope();
+        final StormTerrain terrain=new StormTerrain();
         final StormBeam.Trace[] beams=new StormBeam.Trace[3];
         boolean missing;
         boolean distant;
@@ -128,6 +129,9 @@ public final class StormSky {
             t.lastLocalWeight=t.localWeight;
             var local=world.getEntity(t.view.id());
             boolean tracked=local!=null && local.isAlive();
+            if(!t.view.early() && StormVisualConfig.orbitLimit()>0 && StormVisualConfig.DEBRIS.get()!=0) {
+                t.terrain.tick(world,tracked?local.position():t.pos(0),StormDebris.radius(t.view.maxHealth(),t.view.split()),gone);
+            }
             if (tracked) t.lastLocal=local.position();
             t.localWeight=Mth.clamp(t.localWeight+(tracked ? .1f : -.1f),0,1);
             t.fade=t.fx.sky.value;
@@ -224,7 +228,7 @@ public final class StormSky {
                 if (t.missing || t.fx.lost>0) {
                     if(t.distant && t.fx.lost<=100 && offset.lengthSqr()>1) {
                         float far=1-smooth(((float)offset.length()/StormHorizon.RANGE-0.8f)/0.2f);
-                        StormDebris.horizon(SKY,pose,t.view,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
+                        StormDebris.horizon(SKY,pose,t,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
                     }
                     continue;
                 }
@@ -242,7 +246,7 @@ public final class StormSky {
                     t.distant=true;
                     StormSilhouette.draw(SKY,pose,t.view,offset,
                             Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fx.light.sample(partial)*far,world.getGameTime()+(double)partial);
-                    StormDebris.horizon(SKY,pose,t.view,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
+                    StormDebris.horizon(SKY,pose,t,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
                     if (live!=null) DRAWN.add(t.view.id());
                 }
             }

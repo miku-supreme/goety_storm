@@ -6,11 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -42,20 +39,8 @@ final class StormDebris {
             MESH[s]=faces.toArray(Face[]::new);
         }
     }
-    private static final float[][] UV=new float[7][4];
     private static final class Materials {
         static final RenderType TYPE=RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS,false);
-        static final BlockState[] BLOCKS={Blocks.DIRT.defaultBlockState(),Blocks.STONE.defaultBlockState(),
-                Blocks.COBBLESTONE.defaultBlockState(),Blocks.DEEPSLATE.defaultBlockState(),
-                Blocks.GRAVEL.defaultBlockState(),Blocks.TUFF.defaultBlockState(),Blocks.COARSE_DIRT.defaultBlockState()};
-        static void refresh() {
-            var models=Minecraft.getInstance().getBlockRenderer().getBlockModelShaper();
-            for(int i=0;i<BLOCKS.length;i++) {
-                TextureAtlasSprite sprite=models.getParticleIcon(BLOCKS[i]);
-                UV[i][0]=sprite.getU0(); UV[i][1]=sprite.getU1();
-                UV[i][2]=sprite.getV0(); UV[i][3]=sprite.getV1();
-            }
-        }
     }
 
     // 按实际顶点而不是方块数量限流。为光束与近处本体预留独立份额。
@@ -81,8 +66,9 @@ final class StormDebris {
         return Math.round(1.4f*limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
     }
     // 三段连续轨迹：外部捕获、斜向绕行、向内收紧。不同碎块的倾角和速度不共用。
+    static double phase(int key,double time) { return time/(300+random(key+1)*420)+random(key+2); }
     static float orbit(Vector3f point,int key,double time,float radius) {
-        float t=cycle(time/(300+random(key+1)*420)+random(key+2));
+        float t=cycle(phase(key,time));
         float enter=StormSky.smooth(t/.32f), absorb=StormSky.smooth((t-.74f)/.26f);
         float a=random(key+3)*Mth.TWO_PI+(t+t*t*.52f)*(3.1f+random(key+4)*4.7f);
         // 近头部另有较紧的碎块带，避免巨型阶段所有碎块都聚到高空外缘。
@@ -103,9 +89,8 @@ final class StormDebris {
         StormSky.Track track=StormSky.active(storm.getId());
         if(track==null) return;
         double distance=storm.getPosition(partial).distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        Materials.refresh();
         swarm(buffers.getBuffer(Materials.TYPE),pose.last().pose(),track.seed(),storm.getSize(),storm.getMaxHealth(),
-                storm.doesntContainACommandBlock(),storm.level().getGameTime()+(double)partial,distance,limit,track.fx.debris.sample(partial),false,0);
+                storm.doesntContainACommandBlock(),storm.level().getGameTime()+(double)partial,distance,limit,track.fx.debris.sample(partial),false,0,track.terrain);
     }
     static void remnant(MultiBufferSource buffers,Matrix4f pose,StormSky.Track t,Vec3 delta,float partial,long now) {
         int limit=StormVisualConfig.orbitLimit();
@@ -113,22 +98,23 @@ final class StormDebris {
         float fade=t.fx.debris.sample(partial);
         if(fade<=0) return;
         Matrix4f m=new Matrix4f(pose).translate((float)delta.x,(float)delta.y,(float)delta.z);
-        Materials.refresh();
         swarm(buffers.getBuffer(Materials.TYPE),m,t.seed(),t.view.size(),t.view.maxHealth(),t.view.split(),
-                now+(double)partial,delta.length(),limit,fade,false,t.fx.lost-1+partial);
+                now+(double)partial,delta.length(),limit,fade,false,t.fx.lost-1+partial,t.terrain);
     }
-    static void horizon(MultiBufferSource buffers,PoseStack pose,StormHorizon.View v,Vec3 offset,float fade,double time) {
+    static void horizon(MultiBufferSource buffers,PoseStack pose,StormSky.Track track,Vec3 offset,float fade,double time) {
+        StormHorizon.View v=track.view;
         int limit=StormVisualConfig.orbitLimit();
         if(limit==0 || StormVisualConfig.DEBRIS.get()==0) return;
         double d=offset.length();
         float scale=(float)Math.min(1,16/d);
         Matrix4f matrix=new Matrix4f(pose.last().pose()).scale(scale).translate((float)offset.x,(float)offset.y,(float)offset.z);
-        swarm(buffers.getBuffer(StormLayers.OUTLINE),matrix,v.visualId().hashCode(),v.size(),v.maxHealth(),v.split(),time,d,limit,fade,true,0);
+        swarm(buffers.getBuffer(Materials.TYPE),matrix,v.visualId().hashCode(),v.size(),v.maxHealth(),v.split(),time,d,limit,fade,true,0,track.terrain);
     }
     static void swarm(VertexConsumer out,Matrix4f base,int id,int size,float hp,boolean split,double time,
-            double distance,int limit,float fade,boolean far,float drop) {
+            double distance,int limit,float fade,boolean far,float drop,StormTerrain terrain) {
         if(fade<.004f) return;
         int count=budget(limit,size,split,distance);
+        terrain.prepare(count);
         float r=radius(hp,split);
         Matrix4f matrix=new Matrix4f();
         Vector3f point=new Vector3f();
@@ -138,7 +124,9 @@ final class StormDebris {
             float visible=appearance(key,fade);
             if(visible<=.004f) continue;
             int group=i%10<7?i-i%10:i;
-            float envelope=orbit(point,id*0x9e3779b9+group*137,time-.005*drop*drop,r);
+            int orbitKey=id*0x9e3779b9+group*137;
+            double localTime=time-.005*drop*drop;
+            float envelope=orbit(point,orbitKey,localTime,r);
             float spread=(.018f+.099f*random(key+21))*r;
             point.add((random(key+22)-.5f)*spread,(random(key+23)-.5f)*spread,(random(key+24)-.5f)*spread);
             if(drop>0) {
@@ -150,11 +138,14 @@ final class StormDebris {
             if(scale<.025f) continue;
             float detail=random(key+30);
             int shape=far || distance>320 || detail<.82f ? 0 : shape(key,distance);
+            StormTerrain.Material material=terrain.material(i,key,(long)Math.floor(phase(orbitKey,localTime)));
+            if(material==null) continue;
             int cost=MESH[shape].length*4;
+            for(Face face:MESH[shape]) if(material.overlays()[face.side]!=null) cost+=4;
             if(far) { if(cost>farLeft) continue; farLeft-=cost; }
             else { if(cost>bodyLeft) continue; bodyLeft-=cost; }
             if(far) scale*=1.28f;
-            block(out,matrix.set(base),point,key,scale,time,shape,0,far,visible);
+            block(out,matrix.set(base),point,key,scale,time,shape,material,far,visible);
         }
     }
     private static int shape(int key,double distance) {
@@ -216,22 +207,30 @@ final class StormDebris {
     }
 
     private static void block(VertexConsumer out,Matrix4f m,Vector3f point,int key,float size,double time,
-            int shape,float violet,boolean far,float fade) {
+            int shape,StormTerrain.Material material,boolean far,float fade) {
         float angle=cycle(time/(73+random(key+13)*221)+random(key+14))*Mth.TWO_PI;
         m.translate(point).rotateY(angle).rotateX(random(key+15)*Mth.TWO_PI).rotateZ(angle).scale(size);
-        float[] uv=UV[Math.floorMod(key,UV.length)];
         Face[] mesh=MESH[shape];
         for(int faceIndex=0;faceIndex<mesh.length;faceIndex++) {
             Face face=mesh[faceIndex];
             int[] f=FACE[face.side];
             float x=face.x+f[0],y=face.y+f[1],z=face.z+f[2];
             float shade=SHADE[face.side]*.60f;
-            int red=(int)(shade*(far?24:142+34*violet)),green=(int)(shade*(far?13:125-26*violet)),blue=(int)(shade*(far?34:166+89*violet));
-            for(int i=0;i<4;i++) {
-                int u=(i==1||i==2)?1:0,v=i>=2?1:0;
-                out.vertex(m,x+u*f[3]+v*f[6],y+u*f[4]+v*f[7],z+u*f[5]+v*f[8])
-                        .color(red,green,blue,(int)(255*fade)).uv(far?u:uv[u],far?v:uv[2+v])
-                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xf000f0).normal(0,1,0).endVertex();
+            for(int layer=0;layer<2;layer++) {
+                StormTerrain.Layer tex=(layer==0?material.faces():material.overlays())[face.side];
+                if(tex==null) break;
+                int tint=tex.tint();
+                int red=(int)(shade*(far?24:142)*((tint>>16)&255)/255f);
+                int green=(int)(shade*(far?13:125)*((tint>>8)&255)/255f);
+                int blue=(int)(shade*(far?34:166)*(tint&255)/255f);
+                for(int i=0;i<4;i++) {
+                    int u=(i==1||i==2)?1:0,v=i>=2?1:0;
+                    int dx=u*f[3]+v*f[6],dy=u*f[4]+v*f[7],dz=u*f[5]+v*f[8];
+                    int tx=face.side<2?dz:dx,ty=face.side==2||face.side==3?dz:1-dy;
+                    out.vertex(m,x+dx,y+dy,z+dz).color(red,green,blue,(int)(255*fade))
+                            .uv(tx==0?tex.u0():tex.u1(),ty==0?tex.v0():tex.v1())
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xf000f0).normal(0,1,0).endVertex();
+                }
             }
         }
     }

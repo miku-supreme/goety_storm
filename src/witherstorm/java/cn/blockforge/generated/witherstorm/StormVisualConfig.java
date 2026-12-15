@@ -9,7 +9,9 @@ final class StormVisualConfig {
     static final ForgeConfigSpec.BooleanValue CLOUDS = BUILDER.comment("双层风暴云").define("clouds", true);
     static final ForgeConfigSpec.BooleanValue FOG = BUILDER.comment("紫色距离雾").define("fog", true);
     static final ForgeConfigSpec.BooleanValue HORIZON = BUILDER.comment("超出实体追踪距离后的轮廓").define("horizon", true);
-    static final ForgeConfigSpec.IntValue DEBRIS = BUILDER.comment("每道光束装饰方块上限，0 关闭")
+    static final ForgeConfigSpec.IntValue DEBRIS = BUILDER.comment("光束碎块密度，0 同时关闭光束和环绕碎块；14 为标准密度")
             .defineInRange("debris", 14, 0, 14);
+    static final ForgeConfigSpec.IntValue ORBIT = BUILDER.comment("每只风暴的环绕碎块组上限，0 只保留光束碎块")
+            .defineInRange("orbit_clusters", 240, 0, 480);
     static final ForgeConfigSpec SPEC = BUILDER.build();
 }

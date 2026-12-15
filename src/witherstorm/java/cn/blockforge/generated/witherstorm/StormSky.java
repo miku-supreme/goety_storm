@@ -202,6 +202,7 @@ public final class StormSky {
                 if (far>0 && offset.lengthSqr()>1) {
                     StormSilhouette.draw(SKY,pose,t.view,offset,
                             Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fade*far,world.getGameTime()+(double)partial);
+                    StormDebris.horizon(SKY,pose,t.view,offset,t.fade*far,world.getGameTime()+(double)partial);
                     if (live!=null) DRAWN.add(t.view.id());
                 }
             }
@@ -212,6 +213,25 @@ public final class StormSky {
 
     static boolean drawnInSky(WitherStormEntity storm) {
         return world==storm.level() && DRAWN.contains(storm.getId());
+    }
+
+    /** 根据实体实际布置的三个头位匹配已追踪本体，不扫描区块，不猜测相邻分裂体。 */
+    static WitherStormEntity bodyFor(WitherStormHeadEntity head, float partial) {
+        if (world!=head.level()) return null;
+        Vec3 pos=head.getPosition(partial);
+        WitherStormEntity result=null;
+        double best=36;
+        for (Track track:TRACKS.values()) {
+            if (track.view.early() || track.view.split()!=head.isSplitting()) continue;
+            if (!(world.getEntity(track.view.id()) instanceof WitherStormEntity body)
+                    || !body.isAlive() || body.isInvisible() || drawnInSky(body)) continue;
+            Vec3 local=pos.subtract(body.getPosition(partial)).yRot(Mth.rotLerp(partial,body.yHeadRotO,body.yHeadRot)*Mth.DEG_TO_RAD);
+            double s=head.isSplitting()?WitherStormEntity.SPLIT_SCALE:1;
+            double error=Math.min(local.distanceToSqr(0,0,7*s),
+                    local.distanceToSqr(Math.copySign(20*s,local.x),10*s,4*s));
+            if (error<best) { best=error; result=body; }
+        }
+        return result;
     }
 
     private static void sky(Matrix4f m,float w) {

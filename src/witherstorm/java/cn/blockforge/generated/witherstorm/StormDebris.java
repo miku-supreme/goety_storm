@@ -175,7 +175,7 @@ final class StormDebris {
         if(count==0) return;
         Matrix4f inverse=new Matrix4f(trace.local()).invert();
         stream(buffers.getBuffer(StormLayers.LIGHT),base,inverse,count,trace.seed(),time,
-                trace.length(),trace.start(),trace.scale(),fade,drop);
+                trace.surface(),trace.start(),trace.scale(),fade,drop);
     }
 
     static int beamBudget(int density,double distance,float length) {
@@ -185,9 +185,8 @@ final class StormDebris {
     }
 
     static void stream(VertexConsumer out,Matrix4f base,Matrix4f inverse,int count,
-            int id,double time,float length,float start,float scale,float fade,float drop) {
+            int id,double time,StormBeamSurface surface,float start,float scale,float fade,float drop) {
         Vector3f point=new Vector3f();
-        float slope=StormBeamVolume.slope(length*scale);
         Vector3f gravity=inverse.transformDirection(new Vector3f(0,-1,0));
         for(int i=0;i<count && streamLeft>=8;i++) {
             int key=id*0x9e3779b9+i*137;
@@ -195,12 +194,13 @@ final class StormDebris {
             if(visible<=.004f) continue;
             float t=cycle((time-.01*drop*drop)/(86+random(key+2)*68)+random(key+3));
             float progress=t;
-            float z=length*(1-progress)* (1+.28f*progress);
-            float width=start+z*slope;
             float a=random(key+5)*Mth.TWO_PI+progress*(2+random(key+6)*4);
             float x=Mth.cos(a),y=Mth.sin(a);
-            float radial=width*(.10f+.78f*random(key+7))/Math.max(Math.abs(x),Math.abs(y));
-            point.set(radial*x,radial*y,-z);
+            float radial=(.10f+.78f*random(key+7))/Math.max(Math.abs(x),Math.abs(y));
+            float z=surface.depth(radial*x,radial*y)*(1-progress)*(1+.28f*progress);
+            if(z<=0) continue;
+            float width=(float)StormBeamVolume.width(start*scale,z*scale)/scale;
+            point.set(width*radial*x,width*radial*y,-z);
             float envelope=StormSky.smooth(t/.055f)*StormSky.smooth((1-t)/.075f);
             if(drop>0) point.fma(drop*drop*(.003f+.005f*random(key+25)),gravity);
             float half=(.045f+.08f*random(key+9))*envelope;
@@ -225,7 +225,7 @@ final class StormDebris {
             Face face=mesh[faceIndex];
             int[] f=FACE[face.side];
             float x=face.x+f[0],y=face.y+f[1],z=face.z+f[2];
-            float shade=SHADE[face.side];
+            float shade=SHADE[face.side]*.60f;
             int red=(int)(shade*(far?24:142+34*violet)),green=(int)(shade*(far?13:125-26*violet)),blue=(int)(shade*(far?34:166+89*violet));
             for(int i=0;i<4;i++) {
                 int u=(i==1||i==2)?1:0,v=i>=2?1:0;

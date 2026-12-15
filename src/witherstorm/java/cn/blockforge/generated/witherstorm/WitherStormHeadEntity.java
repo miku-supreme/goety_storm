@@ -194,6 +194,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             this.setTarget(null);
             target = null;
         }
+        if (this.isInvisible()) previousBeam=null;
         List<LivingEntity> beamHits = this.isInvisible()
                 ? List.of() : this.findBeamTargets();
 
@@ -214,7 +215,6 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                             primary.addEffect(wither, this);
                         }
                     }
-                    this.pullTargetNeighbours(primary,beamHits);
                     this.tickTargetSpecial(primary);
                 }
                 if (this.distanceToSqr(primary) < 512.0D) {
@@ -303,18 +303,27 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     private static final String KEY_BEAM_PULL_START = "goety_storm:beam_pull_start";
     private static final String KEY_BEAM_PULL_LAST = "goety_storm:beam_pull_last";
 
+    private StormBeamVolume previousBeam;
+
     private List<LivingEntity> findBeamTargets() {
         StormBeamVolume volume=StormBeamVolume.of(this,false,isSplitting());
+        StormBeamVolume[] slices=volume.sweepFrom(previousBeam);
+        previousBeam=volume;
+        AABB area=volume.bounds;
+        for(int i=1;i<slices.length;i++) area=area.minmax(slices[i].bounds);
         Vec3 origin=volume.origin;
         Player rider = this.getRider();
         List<LivingEntity> hits = new ArrayList<>();
-        for (LivingEntity candidate : this.level().getEntitiesOfClass(LivingEntity.class, volume.bounds,
+        for (LivingEntity candidate : this.level().getEntitiesOfClass(LivingEntity.class, area,
                 e -> e != this && e != rider && e.isAlive() && !e.isSpectator()
                         && !this.isAlliedTo(e)
                         && !(e instanceof WitherStormPartEntity)
                         && !(e instanceof WitherStormEntity))) {
-            if (volume.intersects(candidate.getBoundingBox()) && volume.unobstructed(this,candidate)) {
-                hits.add(candidate);
+            for (StormBeamVolume slice:slices) {
+                if (slice.intersects(candidate.getBoundingBox()) && slice.unobstructed(this,candidate)) {
+                    hits.add(candidate);
+                    break;
+                }
             }
         }
         hits.sort(Comparator.comparingDouble(e -> e.distanceToSqr(origin)));
@@ -352,10 +361,15 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             return;
         }
         Vec3 v = entity.getDeltaMovement();
+        double vertical=dy / dist * 0.25D + v.y * 0.5D;
+        // 低仰角起步时给足原牵引分量，避免地面摩擦和重力抵消；不将上方目标继续向上推。
+        if (dy>0 && entity.onGround()) vertical=Math.min(dy,Math.max(vertical,0.25D));
         entity.setDeltaMovement(
                 dx / dist * 0.5D * 0.5D + v.x * 0.5D,
-                dy / dist * 0.5D * 0.5D + v.y * 0.5D,
+                vertical,
                 dz / dist * 0.5D * 0.5D + v.z * 0.5D);
+        entity.hasImpulse=true;
+        if (entity instanceof Player) entity.hurtMarked=true;
         this.applyBeamDebuffs(entity);
     }
 
@@ -383,36 +397,6 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         }
         if (entity.canBeAffected(wane)) {
             entity.addEffect(wane, this);
-        }
-    }
-
-    private void pullTargetNeighbours(LivingEntity target,List<LivingEntity> hits) {
-        WitherStormEntity storm = this.getResidentWitherStorm();
-        double radius = 4.0D + (storm != null ? storm.getSize() / 25000.0D : 0.0D);
-        AABB area=target.getBoundingBox().inflate(radius);
-        for (LivingEntity other : hits) {
-            if (!area.intersects(other.getBoundingBox())) continue;
-            if (other == target || !other.isAlive() || this.isAlliedTo(other)
-                    || other instanceof WitherStormPartEntity || other instanceof WitherStormEntity) {
-                continue;
-            }
-            if (StormBeamDamage.isBoss(target)) {
-                if (other instanceof Mob mob) {
-                    mob.setTarget(this);
-                }
-            } else {
-                double dx = target.getX() - other.getX();
-                double dy = target.getY() - other.getY();
-                double dz = target.getZ() - other.getZ();
-                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (dist < 1.0E-4D) {
-                    continue;
-                }
-                Vec3 v = other.getDeltaMovement();
-                other.setDeltaMovement(dx / dist * 0.75D * 0.75D + v.x * 0.5D,
-                        dy / dist * 0.75D * 0.75D + v.y * 0.5D,
-                        dz / dist * 0.75D * 0.75D + v.z * 0.5D);
-            }
         }
     }
 

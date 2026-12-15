@@ -29,12 +29,10 @@ public final class StormBeam {
             BASE_INVERSE.set(event.getPoseStack().last().pose()).invert();
         }
     }
-    private static final int SIDES = 4;
-    private static final float[] X = {-1,1,1,-1,-1}, Y = {-1,-1,1,1,-1};
 
     /** 仅保存上次可见光束的世界变换，不保留已收纳实体、世界或相机。 */
     record Trace(Vec3 origin, Matrix4f local, float scale, float length,
-                 float start, int seed, long seen) {
+                 float start, int seed, long seen, StormBeamSurface surface) {
         void afterglow(MultiBufferSource buffers,Matrix4f pose,StormEnvelope fx,Vec3 camera,float partial,long now) {
             if (now-seen>fx.lost+5 || now<seen || fx.lost>50) return;
             Vec3 at=origin.subtract(camera);
@@ -44,7 +42,7 @@ public final class StormBeam {
         void paint(MultiBufferSource buffers,Matrix4f matrix,StormEnvelope fx,float partial,long now,double distance) {
             float power=fx.light.sample(partial);
             float drop=fx.lost==0?0:fx.lost-1+partial;
-            if (power>.001f) emit(buffers.getBuffer(StormLayers.LIGHT),matrix,length,start,power);
+            if (power>.001f) surface.emit(buffers.getBuffer(StormLayers.LIGHT),matrix,power);
             StormDebris.beam(buffers,matrix,this,now+partial*1.0,distance,fx.stream.sample(partial),drop);
         }
     }
@@ -68,10 +66,10 @@ public final class StormBeam {
         if (!axis.isFinite() || !startOffset.isFinite() || axis.lengthSquared()<1e-6f) return;
         Vec3 eye = head.getPosition(partial).add(startOffset.x,startOffset.y,startOffset.z);
         Vec3 dir = new Vec3(axis.x,axis.y,axis.z).normalize();
-        double clipped=StormBeamVolume.clip(head,eye,dir,reach);
-        // 出生缩放时也按本帧的实际骨骼比例截断光束。
         float scale = axis.length();
-        float length = (float)clipped / scale;
+        double distance=mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye);
+        StormBeamSurface surface=StormBeamSurface.get(head,eye,dir,local,scale,reach,start,partial,distance);
+        float length=surface.longest;
         if (length < 0.1f) return;
         WitherStormEntity body=head instanceof WitherStormHeadEntity h ? StormSky.bodyFor(h,partial) : null;
         StormSky.Track track=StormSky.active(body==null?head.getId():body.getId());
@@ -80,9 +78,9 @@ public final class StormBeam {
         if (track==null) {
             // 快照未到或本体暂时不可见时仍保留光束，不让追踪距离改变玩法提示。
             float power=StormSky.smooth((head.tickCount+partial)/40f);
-            if(power>0) emit(buffers.getBuffer(StormLayers.LIGHT),pose.last().pose(),length,start,power);
+            if(power>0) surface.emit(buffers.getBuffer(StormLayers.LIGHT),pose.last().pose(),power);
             long time=head.level().getGameTime();
-            Trace fallback=new Trace(origin,local,scale,length,start,head.getId(),time);
+            Trace fallback=new Trace(origin,local,scale,length,start,head.getId(),time,surface);
             StormDebris.beam(buffers,pose.last().pose(),fallback,time+(double)partial,
                     mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye),power,0);
             return;
@@ -92,35 +90,9 @@ public final class StormBeam {
             slot=center.yRot(Mth.rotLerp(partial,body.yHeadRotO,body.yHeadRot)*Mth.DEG_TO_RAD).x>0?1:2;
         }
         long now=head.level().getGameTime();
-        Trace trace=new Trace(origin,local,scale,length,start,track.seed()+slot*137,now);
+        Trace trace=new Trace(origin,local,scale,length,start,track.seed()+slot*137,now,surface);
         track.beams[slot]=trace;
         trace.paint(buffers,pose.last().pose(),track.fx,partial,now,mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye));
     }
 
-    static void emit(VertexConsumer out, Matrix4f matrix, float length, float start,float power) {
-        // 只分层模拟透光，不复制实体，也不改变实际牵引判定。
-        float slope=StormBeamVolume.slope(length*matrix.transformDirection(new Vector3f(0,0,1)).length());
-        for (int shell = 0; shell < 2; shell++) {
-            float width = 1f - shell * .15f;
-            for (int ring = 0; ring < 3; ring++) {
-                float a = ring == 0 ? 0 : ring == 1 ? 0.1f : 0.83f;
-                float b = ring == 0 ? 0.1f : ring == 1 ? 0.83f : 1;
-                for (int i = 0; i < SIDES; ++i) {
-                    point(out,matrix,i,a,length,start,width,shell,power,slope);
-                    point(out,matrix,i+1,a,length,start,width,shell,power,slope);
-                    point(out,matrix,i+1,b,length,start,width,shell,power,slope);
-                    point(out,matrix,i,b,length,start,width,shell,power,slope);
-                }
-            }
-        }
-    }
-
-    private static void point(VertexConsumer out, Matrix4f matrix, int i, float t, float length,
-            float start, float width, int shell,float power,float slope) {
-        float z = t * length, r = (start + z * slope) * width;
-        // 外缘清晰，内层淡粉；落地段保留亮度，交叠时由透明混合自然提亮。
-        int alpha = (int)((shell==0 ? 155 : 115)*(1.04f-.12f*t)*power);
-        out.vertex(matrix, X[i]*r, Y[i]*r, -z).color(237 + shell*18, 159 + shell*70, 255, alpha)
-                .endVertex();
-    }
 }

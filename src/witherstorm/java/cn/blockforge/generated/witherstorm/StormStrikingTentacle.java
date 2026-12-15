@@ -17,6 +17,7 @@ public abstract class StormStrikingTentacle extends WitherStormPartEntity {
     private static final EntityDataAccessor<Vector3f> INITIAL = SynchedEntityData.defineId(StormStrikingTentacle.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> YAW = SynchedEntityData.defineId(StormStrikingTentacle.class, EntityDataSerializers.FLOAT);
     private LivingEntity pending;
+    private Vec3 lastPoint;
     private final boolean heavy;
 
     protected StormStrikingTentacle(EntityType<? extends StormStrikingTentacle> type, Level level, boolean heavy) {
@@ -55,13 +56,14 @@ public abstract class StormStrikingTentacle extends WitherStormPartEntity {
         return root.distanceToSqr(victim.getBoundingBox().getCenter()) <= reach*reach;
     }
 
-    private void remember(LivingEntity victim) {
-        Vec3 delta = victim.getBoundingBox().getCenter().subtract(position());
+    private void syncPoint() {
+        Vec3 delta = lastPoint.subtract(position());
         entityData.set(OFFSET, new Vector3f((float)delta.x, (float)delta.y, (float)delta.z));
     }
 
     private void cancelStrike() {
         pending = null;
+        lastPoint = null;
         entityData.set(START, -1L);
         entityData.set(VICTIM, -1);
     }
@@ -90,23 +92,28 @@ public abstract class StormStrikingTentacle extends WitherStormPartEntity {
             long age = now - strikeStart();
             if (age >= endTick() || age < 0) {
                 cancelStrike();
-            } else if (pending != null) {
-                if (pending != target || !pending.isAlive() || pending.level()!=level()) {
-                    cancelStrike();
-                } else if (age >= impactTick()) {
-                    LivingEntity victim = pending;
-                    pending = null;
-                    remember(victim);
-                    entityData.set(VICTIM, -1);
-                    if (valid(victim)) doHurtTarget(victim);
-                }
+                return;
+            }
+            // 丢目标只撤销伤害资格，保留原动作时钟和最后有效的世界落点。
+            if (pending != null && (pending != target || !pending.isAlive() || pending.level()!=level())) {
+                pending = null;
+                entityData.set(VICTIM, -1);
+            }
+            if (pending != null) lastPoint = pending.getBoundingBox().getCenter();
+            if (lastPoint != null) syncPoint();
+            if (pending != null && age >= impactTick()) {
+                LivingEntity victim = pending;
+                pending = null;
+                entityData.set(VICTIM, -1);
+                if (valid(victim)) doHurtTarget(victim);
             }
             return;
         }
         // 保留原触发判定；挥击和回收时禁止重复起手。使用世界时间绕开第 25 刻的随机跳刻。
         if (valid(target) && (tickCount + getId()) % (30 + random.nextInt(10)) == 0) {
             pending = target;
-            remember(target);
+            lastPoint = target.getBoundingBox().getCenter();
+            syncPoint();
             entityData.set(INITIAL, new Vector3f(strikeOffset()));
             entityData.set(YAW, yBodyRot);
             entityData.set(VICTIM, target.getId());

@@ -13,8 +13,6 @@ final class StormTentacleMotion {
     private final ModelPart base;
     private final boolean heavy;
     private final float[] lengths = new float[10];
-    private final float[] arcs = new float[10];
-    private float totalLength;
     private static final float[] BEND = {.5f,.3f,.2f,.2f,.2f,.2f,.2f,.1f,.1f,.2f};
     private static final float[] SWEEP = {.5f,.2f,.2f,.2f,.15f,.15f,.15f,.1f,.1f,.2f};
 
@@ -27,7 +25,6 @@ final class StormTentacleMotion {
             if (i>0) lengths[i-1] = -bone.y / 16f;
         }
         lengths[9] = 128f/16f; // 两种末节均长 128 模型像素。
-        for (float length : lengths) totalLength += length;
     }
 
     void animate(StormStrikingTentacle arm, float partial) {
@@ -61,53 +58,40 @@ final class StormTentacleMotion {
                 .add(0,.5f,2).div(growth).add(0,1.501f,0);
     }
 
-    /** 十段固定长度的弦共用一个弯曲平面。二分曲率，使首尾弦恰好抵达目标。 */
+    /** 拍击用触手长度内的一段接触目标，不强迫整条触手绕成一圈去够近处的目标。 */
     void strike(Vector3f aim,Vector3f initial,float age,int hit,int end,int id) {
         float distance=aim.length();
-        if (distance<1e-5f) aim.set(0,-1,0); else aim.div(distance);
-        float rise=StormSky.smooth(age/(hit*.55f));
-        float snap=StormSky.smooth((age-hit*.55f)/(hit*.45f));
+        float horizontal=(float)Math.hypot(aim.x,aim.z);
+        float azimuth=(float)Math.atan2(initial.x,initial.z);
+        if (initial.x*initial.x+initial.z*initial.z<1e-6f) azimuth=(id&1)==0 ? 0 : Mth.PI;
+        float turn=horizontal<1e-5f ? 0 : (float)Math.atan2(aim.x,aim.z)-azimuth;
+        turn=(float)Math.atan2(Math.sin(turn),Math.cos(turn));
+        // 模型局部负 Y 向上。先将整条触手向上抬起，再沿目标所在的竖直平面压下。
+        float top=hit*.55f;
+        float lift=StormSky.smooth(age/top);
+        float fall=StormSky.smooth((age-top)/(hit-top));
         float release=StormSky.smooth((age-hit-1)/(end-hit-1f));
-        float side=(id&1)==0 ? 1 : -1;
-        float wind=rise*(1-snap);
-        distance=Math.min(totalLength,distance);
-        float lo=0, hi=1f/10.25f; // 最长一节为 164/16 格，曲率参数为直径的倒数。
-        for (int step=0;step<23;step++) {
-            float c=(lo+hi)*.5f;
-            double half=0;
-            for (float length : lengths) half+=Math.asin(length*c);
-            if (half>=Math.PI || Math.sin(half)/c<distance) hi=c; else lo=c;
-        }
-        float sum=0;
-        for (int i=0;i<10;i++) {
-            arcs[i]=(float)Math.asin(lengths[i]*lo);
-            sum+=arcs[i];
-        }
-        // 起手确定弯曲平面，目标移动时旋转整个解，避免跨越选轴边界时触手突然翻面。
-        if (initial.lengthSquared()<1e-8f) initial.set(aim); else initial.normalize();
-        Quaternionf follow=new Quaternionf().rotationTo(initial,aim);
-        Vector3f up=new Vector3f(heavy ? side*.24f : side,-1,.31f);
-        Vector3f axis=up.cross(initial);
-        if (axis.lengthSquared()<1e-5f) axis.set(0,0,1).cross(initial);
-        axis.normalize();
-        Vector3f y=new Vector3f(initial).negate();
-        Quaternionf first=new Quaternionf().rotationX(-base.xRot).mul(new Quaternionf().setFromNormalized(
-                new Matrix3f(axis,y,new Vector3f(axis).cross(y))));
+        float weight=lift*(1-release);
+        float pitch=(float)Math.atan2(aim.y,horizontal);
+        float raised=heavy ? -1.16f : -.93f;
+        float angle=Mth.lerp(fall,Math.min(raised,pitch),pitch);
+        Quaternionf first=new Quaternionf().rotationX(-base.xRot).rotateY(azimuth).rotateX(-Mth.HALF_PI-raised);
+        Quaternionf follow=new Quaternionf().rotationX(-base.xRot).rotateY(turn*weight)
+                .rotateX(base.xRot);
         Matrix3f rotation=new Matrix3f();
+        float along=0,previousTail=0;
         for (int i=0;i<10;i++) {
             ModelPart b=chain[i];
-            float delay=i*hit*.025f;
-            float weight=StormSky.smooth((age-delay)/(hit-delay))*(1-release);
             Quaternionf q=new Quaternionf().rotationZYX(b.zRot,b.yRot,b.xRot);
-            q.slerp(i==0 ? first : new Quaternionf().rotationX(arcs[i-1]+arcs[i]),weight);
             if (i==0) {
-                q.rotateX((arcs[0]-sum)*weight);
-                q.premul(new Quaternionf().rotationX(-base.xRot).mul(new Quaternionf().slerp(follow,weight))
-                        .rotateX(base.xRot));
+                q.slerp(first,weight).rotateX((raised-angle)*weight).premul(follow);
+            } else {
+                // 接触段以前保持伸直，后续骨节沿落面展开；在关节间平滑分摊转角。
+                float tail=angle*StormSky.smooth((along-distance)/(lengths[i]+lengths[i-1]))*fall;
+                q.slerp(new Quaternionf().rotationX(tail-previousTail),weight);
+                previousTail=tail;
             }
-            // 先完成目标解的插值，再局部卷起。蓄力不扰动求解平面，避免绕背时翻转。
-            float curl=wind*(1-i*.08f);
-            q.rotateX(curl*(heavy ? .18f : .09f)).rotateZ(curl*side*(heavy ? .045f : .16f));
+            along+=lengths[i];
             q.normalize().get(rotation);
             // 与 ModelPart.translateAndRotate 的 ZYX 顺序严格互逆。
             b.setRotation((float)Math.atan2(rotation.m12,rotation.m22),

@@ -139,7 +139,35 @@ public class WitherStormEntity extends Summoned
             Component.translatable("entity.goety_storm.wither_storm"),
             BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
-    private int recentlyHit;
+    @Nullable StormFormation.Seat escort;
+    private double orbitTime;
+    private boolean splitBox;
+
+    void assignSeat(@Nullable StormFormation.Seat next) {
+        if (java.util.Objects.equals(escort,next)) return;
+        escort=next;
+        if (getMoveControl() instanceof StormMoveControl control) control.resetWaypoint();
+    }
+
+    private boolean orbiting() {
+        return escort!=null && escort.center().isAlive() && escort.center().level()==level()
+                && getRiddenHeadRider()==null && !isCommanded() && !isStaying();
+    }
+
+    private double simulationRange() {
+        return Math.max(1,((ServerLevel)level()).getServer().getPlayerList().getSimulationDistance()-1)*16.0;
+    }
+
+    private double orbitRadius(LivingEntity owner) {
+        return StormFormation.radius(getMaxHealth(),simulationRange(),position().subtract(owner.position()).horizontalDistance());
+    }
+
+    private Vec3 orbitPoint(LivingEntity owner) {
+        WitherStormEntity center=escort.center();
+        double radius=center.orbitRadius(owner);
+        Vec3 point=center.position().add(StormFormation.offset(center.orbitTime,radius,escort.index()));
+        return StormFormation.constrain(new Vec3(point.x,Mth.clamp(point.y,0,200),point.z),owner.position(),simulationRange());
+    }
 
     private int deathTicks;
 
@@ -253,7 +281,15 @@ public class WitherStormEntity extends Summoned
 
     public void setNotContainingACommandBlock(boolean value) {
         this.entityData.set(DATA_NO_COMMAND_BLOCK, value);
-        this.refreshDimensions();
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_NO_COMMAND_BLOCK.equals(key)) {
+            splitBox=doesntContainACommandBlock();
+            refreshDimensions();
+        }
     }
 
     public boolean isGriefing() {
@@ -282,8 +318,9 @@ public class WitherStormEntity extends Summoned
             return;
         }
         if (this.tickCount % STORM_SKELETON_SUMMON_INTERVAL == 0) {
-            StormMinions.summonSkeletons(this, STORM_SKELETON_COUNT);
+            StormMinions.summonSkeletons(this, doesntContainACommandBlock() ? 6 : STORM_SKELETON_COUNT);
         }
+        if (doesntContainACommandBlock()) return;
         if (this.plainWitherSummonTimer < 0) {
             this.plainWitherSummonTimer = PLAIN_WITHER_FIRST_SUMMON_TICKS;
         }
@@ -296,8 +333,17 @@ public class WitherStormEntity extends Summoned
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         return this.doesntContainACommandBlock()
-                ? EntityDimensions.scalable(12.0F, 12.0F)
+                ? EntityDimensions.scalable(23.911F, 28.14F)
                 : EntityDimensions.scalable(9.0F, 32.0F);
+    }
+
+    @Override
+    protected AABB makeBoundingBox() {
+        // 构造早期同步数据尚未定义，不能在此直接读取 entityData。
+        if (!splitBox) return super.makeBoundingBox();
+        double yaw=Math.toRadians(yBodyRot), c=Math.abs(Math.cos(yaw)), s=Math.abs(Math.sin(yaw));
+        double x=StormFormation.halfExtent(c,s), z=StormFormation.halfExtent(s,c);
+        return new AABB(getX()-x,getY()-16.5,getZ()-z,getX()+x,getY()+11.64,getZ()+z);
     }
 
     @Override
@@ -376,6 +422,7 @@ public class WitherStormEntity extends Summoned
             return;
         }
         this.syncBodyYaw();
+        if (splitBox) setBoundingBox(makeBoundingBox());
         StormJukeboxDance.tick(this, this);
         if (this.level().isClientSide) {
             this.clientTick();
@@ -407,9 +454,6 @@ public class WitherStormEntity extends Summoned
         if (this.deathTicks > 0) {
             return;
         }
-        if (this.recentlyHit > 0) {
-            this.recentlyHit--;
-        }
         this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(
                 this.doesntContainACommandBlock() ? 1000.0D : this.getSize());
         this.getAttribute(Attributes.ARMOR).setBaseValue(this.doesntContainACommandBlock() ? 20.0D : 24.0D);
@@ -429,6 +473,10 @@ public class WitherStormEntity extends Summoned
         LivingEntity owner = this.getTrueOwner();
         if (owner != null) {
             owner.removeEffect(MobEffects.WITHER);
+            if (!doesntContainACommandBlock()) {
+                // 大轨道按线速度限速，否则分裂体追不上移动中的轨道点。
+                orbitTime+=Math.min(1,64/Math.max(1,orbitRadius(owner)));
+            }
         }
         if (this.teleportCooldown > 0) {
             this.teleportCooldown--;
@@ -436,7 +484,16 @@ public class WitherStormEntity extends Summoned
         double teleportLeash = this.doesntContainACommandBlock()
                 ? SPLIT_OWNER_TELEPORT
                 : FULL_OWNER_TELEPORT;
-        if (owner != null && this.teleportCooldown <= 0
+        if (owner != null && orbiting()) {
+            Vec3 point=orbitPoint(owner);
+            double leash=escort.center().orbitRadius(owner)+SPLIT_OWNER_TELEPORT;
+            if (teleportCooldown<=0 && distanceToSqr(escort.center())>leash*leash
+                    && level().hasChunkAt(BlockPos.containing(point))) {
+                teleportTo(point.x,point.y,point.z);
+                setDeltaMovement(Vec3.ZERO);
+                teleportCooldown=60;
+            }
+        } else if (owner != null && this.teleportCooldown <= 0
                 && owner.level() == this.level()
                 && this.distanceToSqr(owner) >= teleportLeash * teleportLeash) {
             this.teleportTo(owner.getX(), owner.getY(), owner.getZ());
@@ -453,14 +510,14 @@ public class WitherStormEntity extends Summoned
         this.tickVacuum();
         this.tickOwnerExplosion();
         this.tickSummons();
-        StormSoulGrowth.tickOwnerSoulGrowth(this, this.tickCount, this.getTarget() != null);
+        if (!doesntContainACommandBlock()) {
+            StormSoulGrowth.tickOwnerSoulGrowth(this, this.tickCount, this.getTarget() != null);
+        }
 
         if (this.getSize() >= THUNDER_SIZE && this.tickCount % 40 == 0) {
             ((ServerLevel) this.level()).setWeatherParameters(0, 200, true, true);
         }
-        if (this.recentlyHit <= 0) {
-            this.heal(this.doesntContainACommandBlock() ? 1.0F : 2.0F);
-        }
+        if (isAlive()) this.heal(this.doesntContainACommandBlock() ? 1.0F : 2.0F);
 
         if ((this.tickCount + this.getId()) % 100 == 0) {
             this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(), 0.25F, 1.0F);
@@ -967,7 +1024,6 @@ public class WitherStormEntity extends Summoned
         if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             amount *= 5.0F;
         }
-        this.recentlyHit = 50;
         if (amount > 5000.0F && source.is(DamageTypeTags.IS_EXPLOSION)
                 && !this.doesntContainACommandBlock() && this.getSize() >= DEVOURER_SIZE
                 && !this.level().isClientSide) {
@@ -1313,8 +1369,22 @@ public class WitherStormEntity extends Summoned
             return this.operation == Operation.MOVE_TO;
         }
 
+        void resetWaypoint() {
+            operation=Operation.WAIT;
+            stallTicks=courseChangeCooldown=0;
+            lastDistance=Double.MAX_VALUE;
+        }
+
         @Override
         public void tick() {
+            if (storm.orbiting() && storm.getTrueOwner() instanceof ServerPlayer owner) {
+                Vec3 point=storm.orbitPoint(owner);
+                setWantedPosition(point.x,point.y,point.z,1);
+                Vec3 delta=point.subtract(storm.position());
+                Vec3 desired=delta.scale(1/Math.max(FLIGHT_ARRIVE_EPSILON,delta.length()));
+                storm.setDeltaMovement(storm.getDeltaMovement().lerp(desired,FLIGHT_MAX_THRUST));
+                return;
+            }
             if (this.operation != Operation.MOVE_TO) {
                 return;
             }
@@ -1360,6 +1430,7 @@ public class WitherStormEntity extends Summoned
 
         @Override
         public boolean canUse() {
+            if (storm.orbiting()) return false;
             MoveControl control = this.storm.getMoveControl();
             if (!(control instanceof StormMoveControl stormControl) || !stormControl.isUpdating()) {
                 return true;

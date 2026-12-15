@@ -56,6 +56,7 @@ public final class StormMinions {
     public static final int SKELETON_LIMIT_COMMAND_BLOCK_WITHER = 8;
 
     public static final int SKELETON_LIMIT_WITHER_STORM = 16;
+    private static final int SKELETON_LIMIT_SPLIT = 12;
 
     private static final double SKELETON_COUNT_RANGE = 256.0D;
 
@@ -99,6 +100,9 @@ public final class StormMinions {
             return;
         }
         int limit = stormTier ? SKELETON_LIMIT_WITHER_STORM : SKELETON_LIMIT_COMMAND_BLOCK_WITHER;
+        if (boss instanceof WitherStormEntity storm && storm.doesntContainACommandBlock()) {
+            limit = SKELETON_LIMIT_SPLIT;
+        }
         int allowed = Math.min(count, limit - owned.size());
         if (allowed <= 0) {
             return;
@@ -131,6 +135,13 @@ public final class StormMinions {
     }
 
     private static List<WitherSkeletonServant> ownedServants(ServerLevel level, LivingEntity boss) {
+        if (boss instanceof WitherStormEntity storm && storm.doesntContainACommandBlock()) {
+            // 护卫可能远离留在战场的骷髅。每轮按直属召唤者统计本维度已加载个体，不按玩家合并。
+            List<WitherSkeletonServant> splits = new ArrayList<>();
+            level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(WitherSkeletonServant.class),
+                    skeleton -> skeleton.isAlive() && boss.getUUID().equals(skeleton.getOwnerId()), splits, SKELETON_LIMIT_SPLIT);
+            return splits;
+        }
         List<WitherSkeletonServant> owned = new ArrayList<>();
         for (WitherSkeletonServant servant : level.getEntitiesOfClass(WitherSkeletonServant.class,
                 boss.getBoundingBox().inflate(SKELETON_COUNT_RANGE))) {

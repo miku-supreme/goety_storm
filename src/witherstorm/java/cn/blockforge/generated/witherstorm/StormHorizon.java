@@ -102,8 +102,13 @@ public final class StormHorizon {
 
     @SubscribeEvent
     public static void tick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)
-                || (!DIRTY.remove(level) && level.getGameTime() % INTERVAL != 0)) return;
+        if (!(event.level instanceof ServerLevel level)) return;
+        if (event.phase == TickEvent.Phase.START) {
+            // 使用全部已加载风暴，不能受每位玩家的八条远景快照限制。
+            StormFormation.update(level,ACTIVE.get(level));
+            return;
+        }
+        if (!DIRTY.remove(level) && level.getGameTime() % INTERVAL != 0) return;
         Set<LivingEntity> set = ACTIVE.get(level);
         if ((set == null || set.isEmpty()) && WATCHING.isEmpty()) return;
         for (ServerPlayer player : level.players()) {

@@ -141,7 +141,6 @@ public class WitherStormEntity extends Summoned
 
     @Nullable StormFormation.Seat escort;
     private double orbitTime;
-    private boolean splitBox;
 
     void assignSeat(@Nullable StormFormation.Seat next) {
         if (java.util.Objects.equals(escort,next)) return;
@@ -281,15 +280,7 @@ public class WitherStormEntity extends Summoned
 
     public void setNotContainingACommandBlock(boolean value) {
         this.entityData.set(DATA_NO_COMMAND_BLOCK, value);
-    }
-
-    @Override
-    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
-        super.onSyncedDataUpdated(key);
-        if (DATA_NO_COMMAND_BLOCK.equals(key)) {
-            splitBox=doesntContainACommandBlock();
-            refreshDimensions();
-        }
+        this.refreshDimensions();
     }
 
     public boolean isGriefing() {
@@ -333,17 +324,8 @@ public class WitherStormEntity extends Summoned
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         return this.doesntContainACommandBlock()
-                ? EntityDimensions.scalable(23.911F, 28.14F)
+                ? EntityDimensions.scalable(12.0F, 12.0F)
                 : EntityDimensions.scalable(9.0F, 32.0F);
-    }
-
-    @Override
-    protected AABB makeBoundingBox() {
-        // 构造早期同步数据尚未定义，不能在此直接读取 entityData。
-        if (!splitBox) return super.makeBoundingBox();
-        double yaw=Math.toRadians(yBodyRot), c=Math.abs(Math.cos(yaw)), s=Math.abs(Math.sin(yaw));
-        double x=StormFormation.halfExtent(c,s), z=StormFormation.halfExtent(s,c);
-        return new AABB(getX()-x,getY()-16.5,getZ()-z,getX()+x,getY()+11.64,getZ()+z);
     }
 
     @Override
@@ -422,7 +404,6 @@ public class WitherStormEntity extends Summoned
             return;
         }
         this.syncBodyYaw();
-        if (splitBox) setBoundingBox(makeBoundingBox());
         StormJukeboxDance.tick(this, this);
         if (this.level().isClientSide) {
             this.clientTick();

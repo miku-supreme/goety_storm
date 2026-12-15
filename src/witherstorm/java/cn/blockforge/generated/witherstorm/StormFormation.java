@@ -74,8 +74,4 @@ final class StormFormation {
         return new Vec3(r*Math.cos(a),y,r*Math.sin(a));
     }
 
-    // 根据原模型烘焙顶点，取第一象限水平凸包在世界轴上的最大投影。
-    static double halfExtent(double cos,double sin) {
-        return Math.max(11.9553*cos+2*sin,Math.max(5.9822*cos+5.8349*sin,2.5181*cos+7.1205*sin));
-    }
 }

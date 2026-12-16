@@ -617,25 +617,26 @@ public class CommandBlockWitherEntity extends Summoned
         }
     }
 
+    private StormBeamVolume previousBeam;
     private void tickTargetInteraction() {
-        LivingEntity target = this.getTarget();
-        if (target == null || this.getSize() < 6000 || this.isAlliedTo(target)
-                || target.getHealth() <= 0.0F) {
+        if (level().isClientSide || getSize()<6000 || isInvisible() || !isAlive()) {
+            previousBeam=null;
             return;
         }
         StormBeamVolume beam=StormBeamVolume.of(this,true,false);
-        if (!(target instanceof WitherStormEntity) && !isInvisible()
-                && beam.intersects(target.getBoundingBox()) && beam.unobstructed(this,target)) {
-            if (!this.level().isClientSide) {
-                target.addEffect(new MobEffectInstance(MobEffects.WITHER, -1, 1));
-            }
+        for(LivingEntity target:beam.hits(this,null,previousBeam)) {
+            if(target.isInvulnerable() || isAllyWith(target)) continue;
+            target.addEffect(new MobEffectInstance(MobEffects.WITHER,-1,1));
             if (StormBeamDamage.isBoss(target)) {
                 StormBeamDamage.apply(this, target);
             } else {
-                Vec3 pull = this.pullVector(target, this.getEyeHeight(), 0.5D);
-                target.setDeltaMovement(target.getDeltaMovement().add(pull));
+                StormBeamVolume.pull(this,getEyeHeight(),target);
             }
         }
+        previousBeam=beam;
+        // 贴身吞噬仍保留原先的目标要求，避免无目标时误伤周围生物。
+        LivingEntity primary=getTarget();
+        if(primary==null || !primary.isAlive() || isAlliedTo(primary)) return;
 
         for (LivingEntity near : this.level().getEntitiesOfClass(LivingEntity.class,
                 this.getBoundingBox().inflate(1.0D))) {
@@ -651,19 +652,38 @@ public class CommandBlockWitherEntity extends Summoned
         }
     }
 
+    private static final byte HUM=-105,GROW=-106,IDLE=-107,BELLOW=-108,SPAWN=-109;
+
+    private void earlySound(byte event) {
+        if(!level().isClientSide && !isSilent()) level().broadcastEntityEvent(this,event);
+    }
+
+    @Override public void playAmbientSound() { earlySound(IDLE); }
+
+    @Override public void handleEntityEvent(byte event) {
+        if(event>HUM || event<SPAWN) {super.handleEntityEvent(event);return;}
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->{
+            if(event==HUM) StormVoices.early(this,WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(),getSize()>=5250?.25f:5f,1);
+            else if(event==GROW) StormVoices.early(this,WitherStormSounds.COMMAND_BLOCK_WITHER_GROW.get(),2,1);
+            else if(event==IDLE) StormVoices.early(this,getAmbientSound(),getSoundVolume(),getVoicePitch());
+            else if(event==BELLOW) StormVoices.early(this,WitherStormSounds.WITHER_STORM_FIRST_ROAR.get(),100,1);
+            else StormVoices.early(this,WitherStormSounds.COMMAND_BLOCK_WITHER_SPAWN.get(),Float.MAX_VALUE,1);
+        });
+    }
+
     private void tickGrowthSounds() {
+        if(level().isClientSide) return;
         if ((this.tickCount + this.getId()) % 100 == 0) {
-            this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(),
-                    this.getSize() >= 5250 ? 0.25F : 5.0F, 1.0F);
+            earlySound(HUM);
         }
         if (this.tickCount % 160 == 0) {
-            this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_GROW.get(), 2.0F, 1.0F);
+            earlySound(GROW);
         }
         if (this.tickCount % 30 == 0 && this.getSize() > 5000) {
             this.playAmbientSound();
         }
         if (this.tickCount % 60 == 0 && this.getSize() > 12000) {
-            this.playSound(WitherStormSounds.WITHER_STORM_FIRST_ROAR.get(), 100.0F, 1.0F);
+            earlySound(BELLOW);
         }
     }
 
@@ -737,6 +757,7 @@ public class CommandBlockWitherEntity extends Summoned
         }
         storm.grow(WitherStormEntity.MIN_SIZE);
         if(!this.level().addFreshEntity(storm)) return false;
+        storm.awardFullGrowthAdvancement();
         StormHorizon.transition(this,storm,false,false);
         for (WitherSkeletonServant servant : this.level().getEntitiesOfClass(
                 WitherSkeletonServant.class, this.getBoundingBox().inflate(256.0D))) {
@@ -766,13 +787,10 @@ public class CommandBlockWitherEntity extends Summoned
     private void tickSpawnCharge() {
         int invul = this.getInvulTime() - 1;
         if (invul <= 0) {
-            this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_SPAWN.get(), Float.MAX_VALUE, 1.0F);
+            earlySound(SPAWN);
             this.level().explode(this, this.getX(), this.getY() + this.getEyeHeight(), this.getZ(),
                     7.0F, Level.ExplosionInteraction.NONE);
             for (ServerPlayer player : ((ServerLevel) this.level()).players()) {
-                this.level().playSound(null, player.blockPosition(),
-                        WitherStormSounds.COMMAND_BLOCK_WITHER_SPAWN.get(),
-                        this.getSoundSource(), Float.MAX_VALUE, 1.0F);
                 player.displayClientMessage(Component.translatable("message.goety_storm.summoned",
                         this.level().dimension().location().toString())
                         .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), true);

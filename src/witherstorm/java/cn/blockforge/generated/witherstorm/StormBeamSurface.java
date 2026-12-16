@@ -24,6 +24,7 @@ final class StormBeamSurface {
     private final Map<Face,Contact> lit=new LinkedHashMap<>();
     private final Matrix4f inverse;
     private final Vec3 anchor;
+    private net.minecraft.world.level.chunk.LevelChunk sampledChunk;
     final float scale;
     float longest;
 
@@ -34,18 +35,24 @@ final class StormBeamSurface {
         Vec3 camera=net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double along=Math.max(0,Math.min(reach,camera.subtract(eye).dot(axis)));
         distance=Math.min(distance,camera.distanceTo(eye.add(axis.scale(along))));
-        int n=distance<96?16:distance<224?10:6;
+        boolean split=head instanceof WitherStormHeadEntity h && h.isSplitting();
+        int n=grid(distance,split);
         Vec3 x=StormBeamVolume.direction(local,1,0,0),y=StormBeamVolume.direction(local,0,1,0);
         StormBeamSurface old=CACHE.get(head);
-        if(old!=null && old.n==n && old.tick<=tick && tick-old.tick<2 && old.eye.distanceToSqr(eye)<.04
-                && old.axis.distanceToSqr(axis)*old.longest*old.longest*scale*scale<.16 && old.x.dot(x)>.9999 && Math.abs(old.scale-scale)<.001) return old;
+        if(old!=null && old.n==n && old.tick<=tick && old.reach==reach && Math.abs(old.scale-scale)<.001
+                && (old.tick==tick || (tick-old.tick<2 && old.eye.distanceToSqr(eye)<.04
+                && old.axis.distanceToSqr(axis)*old.longest*old.longest*scale*scale<.16 && old.x.dot(x)>.9999))) return old;
         StormBeamSurface result=new StormBeamSurface(eye,axis,x,y,head.getPosition(partial),local,scale,reach,start,n,tick);
         result.fill((u,v)->result.trace(head,u,v));
         result.refine(head);
+        result.sampledChunk=null; // 缓存不得通过区块反向持有客户端世界。
         CACHE.put(head,result);
         return result;
     }
 
+    static int grid(double distance,boolean split) {
+        return distance<96?(split?10:16):distance<224?(split?6:10):6;
+    }
     StormBeamSurface(Vec3 eye,Vec3 axis,Vec3 x,Vec3 y,Vec3 anchor,Matrix4f local,float scale,float reach,float start,int n,long tick) {
         this.eye=eye; this.axis=axis; this.x=x; this.y=y; this.anchor=anchor;
         this.inverse=new Matrix4f(local).invert(); this.scale=scale; this.reach=reach;
@@ -63,7 +70,7 @@ final class StormBeamSurface {
     }
     // 相邻落点跨过多个方块时，沿中间光路补采样。没有命中真实碰撞面的区域不铺色。
     private void refine(LivingEntity head) {
-        int remaining=n*n;
+        int remaining=n*n/4;
         for(int j=0;j<n && remaining>0;j++) for(int i=0;i<n && remaining>0;i++) {
             Contact a=cells[j*n+i];
             if(a.face==null) continue;
@@ -100,11 +107,14 @@ final class StormBeamSurface {
         var level=head.level();
         var context=new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,head);
         return BlockGetter.traverseBlocks(a,b,context,(ctx,pos)->{
-            if(!level.hasChunkAt(pos)) {
+            int cx=pos.getX()>>4,cz=pos.getZ()>>4;
+            if(sampledChunk==null || sampledChunk.getPos().x!=cx || sampledChunk.getPos().z!=cz)
+                sampledChunk=level.getChunkSource().getChunkNow(cx,cz);
+            if(sampledChunk==null) {
                 Vec3 edge=new AABB(pos).clip(a,b).orElse(a);
                 return new Contact(Math.max(0,edge.subtract(eye).dot(axis)),null,null,null);
             }
-            var state=level.getBlockState(pos);
+            var state=sampledChunk.getBlockState(pos);
             if(state.isAir()) return null;
             var shape=ctx.getBlockShape(state,level,pos);
             var hit=shape.clip(a,b,pos);

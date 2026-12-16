@@ -42,7 +42,7 @@ final class StormSilhouette {
         core.getChild("command_block").visible=!v.split();
         paint(core,pose,out,fade);
         pose.pushPose();
-        WitherStormBodyLayer.transformBody(pose,v.maxHealth(),v.size(),v.shifting(),0);
+        WitherStormBodyLayer.transformBody(pose,v.split()?1000f:v.maxHealth(),v.size(),v.shifting(),0);
         paint(body,pose,out,fade);
         pose.popPose();
         for(int i=-1;i<=1;i++) {

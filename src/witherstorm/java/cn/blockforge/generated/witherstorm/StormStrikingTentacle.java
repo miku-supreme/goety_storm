@@ -35,8 +35,8 @@ public abstract class StormStrikingTentacle extends WitherStormPartEntity {
         entityData.define(YAW, 0f);
     }
 
-    final int impactTick() { return heavy ? 16 : 10; }
-    final int endTick() { return heavy ? 30 : 20; }
+    final int impactTick() { return heavy ? 48 : 30; }
+    final int endTick() { return heavy ? 90 : 60; }
     final long strikeStart() { return entityData.get(START); }
     final int strikeTarget() { return entityData.get(VICTIM); }
     final Vector3f strikeOffset() { return entityData.get(OFFSET); }

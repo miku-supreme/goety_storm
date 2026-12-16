@@ -1,0 +1,39 @@
+{
+  "parent": "goety_storm:root",
+  "criteria": {
+    "summon_command_block_wither": {
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "goety_storm:command_block_wither"
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:summoned_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_storm:fake_command_block"
+    },
+    "title": {
+      "translate": "advancement.goety_storm.summon_command_block_wither.title"
+    },
+    "description": {
+      "translate": "advancement.goety_storm.summon_command_block_wither.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_command_block_wither"
+    ]
+  ]
+}

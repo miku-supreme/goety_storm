@@ -1,0 +1,28 @@
+{
+  "parent": "goety_storm:summon_command_block_wither",
+  "criteria": {
+    "storm_full_growth": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:evil_star"
+    },
+    "title": {
+      "translate": "advancement.goety_storm.wither_storm_full.title"
+    },
+    "description": {
+      "translate": "advancement.goety_storm.wither_storm_full.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "storm_full_growth"
+    ]
+  ]
+}

@@ -50,5 +50,9 @@
   "advancement.goety_storm.kill_wither_storm_potion.title": "先到先得",
   "advancement.goety_storm.kill_wither_storm_potion.description": "终结凋灵风暴的初始形态。",
   "advancement.goety_storm.kill_wither_storm.title": "终结的开始",
-  "advancement.goety_storm.kill_wither_storm.description": "击败凋灵风暴……"
+  "advancement.goety_storm.kill_wither_storm.description": "击败凋灵风暴……",
+  "advancement.goety_storm.summon_command_block_wither.title": "真的开始了！",
+  "advancement.goety_storm.summon_command_block_wither.description": "召唤命令方块凋灵",
+  "advancement.goety_storm.wither_storm_full.title": "我重临世界之日，诸逆臣皆当死去！",
+  "advancement.goety_storm.wither_storm_full.description": "让你的凋灵风暴成长为完全形态"
 }

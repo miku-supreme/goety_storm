@@ -57,9 +57,9 @@ final class StormPartTarget extends Goal {
         }
         if(part.getTarget()!=null) return false;
         double best=Double.POSITIVE_INFINITY;
-        for(LivingEntity e:part.level().getEntitiesOfClass(LivingEntity.class,part.getBoundingBox().inflate(range))) {
+        for(LivingEntity e:part.getResidentWitherStorm().nearbyCandidates(part,range)) {
             double d=part.distanceToSqr(e);
-            if(d<best && select(e,range)) best=d;
+            if(d<best && d<=range*range && select(e,range)) best=d;
         }
         return chosen!=null;
     }

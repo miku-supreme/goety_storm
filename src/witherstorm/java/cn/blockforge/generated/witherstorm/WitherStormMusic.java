@@ -7,7 +7,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -94,9 +93,10 @@ public final class WitherStormMusic {
     }
 
     private static void stopTheme() {
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.getMusicManager().stopPlaying();
-        minecraft.getSoundManager().stop(null, SoundSource.MUSIC);
+        MusicManager manager=Minecraft.getInstance().getMusicManager();
+        for(Music own:new Music[]{THEME_INITIAL,THEME,THEME_DEVOURER,THEME_THUNDER}) {
+            if(manager.isPlayingMusic(own)) manager.stopPlaying(own);
+        }
     }
 
     private WitherStormMusic() {

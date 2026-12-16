@@ -167,7 +167,9 @@ public class WitherStormEntity extends Summoned
         return StormFormation.constrain(new Vec3(point.x,Mth.clamp(point.y,0,200),point.z),owner.position(),simulationRange());
     }
 
+    private static final EntityDataAccessor<Integer> DEATH_PHASE=SynchedEntityData.defineId(WitherStormEntity.class,EntityDataSerializers.INT);
     private int deathTicks;
+    int deathPhase(){return entityData.get(DEATH_PHASE);}
 
     private boolean deathFinished;
 
@@ -205,6 +207,7 @@ public class WitherStormEntity extends Summoned
         super.defineSynchedData();
         this.entityData.define(DATA_SIZE, MIN_SIZE);
         this.entityData.define(DATA_NO_COMMAND_BLOCK, false);
+        this.entityData.define(DEATH_PHASE,0);
     }
 
     @Nullable
@@ -358,6 +361,7 @@ public class WitherStormEntity extends Summoned
         int savedDeathTicks = tag.getInt("DeathTicks");
         if (savedDeathTicks > 0 && this.getHealth() <= 0.0F) {
             this.deathTicks = savedDeathTicks;
+            if(!doesntContainACommandBlock()) entityData.set(DEATH_PHASE,deathTicks);
             this.deathFinished = savedDeathTicks >= 300;
         }
         if (tag.contains("PlainWitherSummonTimer")) {
@@ -450,7 +454,6 @@ public class WitherStormEntity extends Summoned
         this.xpReward = this.getSize();
 
         if (this.tickCount == 1) {
-            if (!isSilent()) level().broadcastEntityEvent(this, FORM_SOUND);
             LivingEntity initialOwner = this.getTrueOwner();
             if (initialOwner != null && !this.doesntContainACommandBlock()) {
                 OwnerBoundLoot.deliver(this,
@@ -507,8 +510,19 @@ public class WitherStormEntity extends Summoned
         }
         if (isAlive()) this.heal(this.doesntContainACommandBlock() ? 1.0F : 2.0F);
 
-        if ((this.tickCount + this.getId()) % 100 == 0) {
-            this.playSound(WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(), 0.25F, 1.0F);
+    }
+
+    /** 只在命令方块凋灵真实进化、完成加入世界后发放。 */
+    void awardFullGrowthAdvancement() {
+        LivingEntity owner = this.getTrueOwner();
+        if (!(owner instanceof ServerPlayer player) || this.level().getServer() == null) {
+            return;
+        }
+        net.minecraft.advancements.Advancement advancement = this.level().getServer().getAdvancements()
+                .getAdvancement(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        "goety_storm", "wither_storm_full"));
+        if (advancement != null) {
+            player.getAdvancements().award(advancement, "storm_full_growth");
         }
     }
 
@@ -791,6 +805,24 @@ public class WitherStormEntity extends Summoned
         for (WitherStormPartEntity part : this.allParts()) {
             part.setJukeboxToDanceTo(this.getJukeboxToDanceTo());
         }
+    }
+
+    private long queryTick=Long.MIN_VALUE;
+    private AABB queryBounds;
+    private List<LivingEntity> queryResult;
+
+    // 同一刻只共享宽相搜索，不共享目标、视线或亲善判断。外侧远挂点超出包围盒时独立查询。
+    List<LivingEntity> nearbyCandidates(WitherStormPartEntity part,double range) {
+        long now=level().getGameTime();
+        if(queryTick!=now) {
+            queryTick=now;
+            queryBounds=getBoundingBox().inflate(256+32);
+            queryResult=level().getEntitiesOfClass(LivingEntity.class,queryBounds,
+                    e->!isStormFamily(e) && e.isAlive() && !e.isSpectator());
+        }
+        Vec3 p=part.position();
+        if(queryBounds.contains(p.add(range,range,range)) && queryBounds.contains(p.add(-range,-range,-range))) return queryResult;
+        return level().getEntitiesOfClass(LivingEntity.class,part.getBoundingBox().inflate(range));
     }
 
     private void tickAvoidAi() {
@@ -1150,8 +1182,13 @@ public class WitherStormEntity extends Summoned
         this.deathTicks++;
 
         if (this.level().isClientSide) {
-            super.tickDeath();
+            if(doesntContainACommandBlock()) super.tickDeath();
             return;
+        }
+        if(!doesntContainACommandBlock()) {
+            entityData.set(DEATH_PHASE,Math.min(300,deathTicks));
+            if(deathTicks==180) for(var arm:growthArms) if(arm!=null) arm.setInvisible(true);
+            if(deathTicks==300 && centerHead!=null) centerHead.setInvisible(true);
         }
 
         if (this.getSize() < DEVOURER_SIZE) {
@@ -1242,6 +1279,7 @@ public class WitherStormEntity extends Summoned
                         : Level.ExplosionInteraction.NONE);
         part.setDeltaMovement((this.random.nextFloat() - 0.5F) * 3.0F, 0.8D,
                 (this.random.nextFloat() - 0.5F) * 3.0F);
+        part.setInvisible(true);
     }
 
     private void finishDeath() {
@@ -1276,15 +1314,6 @@ public class WitherStormEntity extends Summoned
     @Override
     public int getExperienceReward() {
         return Math.min(super.getExperienceReward(), MAX_DEATH_XP);
-    }
-
-    private static final byte FORM_SOUND = -101;
-
-    @Override
-    public void handleEntityEvent(byte event) {
-        if (event==FORM_SOUND) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> StormVoices.form(this));
-        } else super.handleEntityEvent(event);
     }
 
     @Override

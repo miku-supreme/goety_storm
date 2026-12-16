@@ -11,7 +11,14 @@ import org.joml.Vector3f;
 
 /** 两端共用的有限四棱台。延长时保持旧 128 格末端宽度，不扩大远端吸取面积。 */
 final class StormBeamVolume {
-    static final float REACH=512, EARLY_REACH=32, START=4.5f/16, EARLY_START=1f/16;
+    static final float REACH=512, START=4.5f/16, EARLY_START=1f/16;
+    static float earlyReach(int size) {
+        if(size<6000) return 0;
+        if(size<8000) return 128+128*(size-6000)/2000f;
+        if(size<12000) return 256+128*(size-8000)/4000f;
+        if(size<12250) return 384+128*(size-12000)/250f;
+        return REACH;
+    }
     static final float SLOPE=.057f, FLARE=128;
     static double width(double start,double depth) { return start+SLOPE*Math.min(FLARE,depth); }
     final Vec3 origin, forward, right, up;
@@ -41,12 +48,48 @@ final class StormBeamVolume {
         Vec3 eye=entity.position().add(m.m30(),m.m31(),m.m32());
         Vec3 axis=direction(m,0,0,-1);
         // 中心遇到凸起不能截断整个截面；只在候选生物处按自身光路检查地形。
-        double len=early?EARLY_REACH:REACH;
+        double len=early?earlyReach(((CommandBlockWitherEntity)entity).getSize()):REACH;
         return new StormBeamVolume(eye,axis,direction(m,1,0,0),direction(m,0,1,0),len,(early?EARLY_START:START)*scale);
     }
     static Vec3 direction(Matrix4f m,float x,float y,float z) {
         Vector3f v=m.transformDirection(new Vector3f(x,y,z));
         return new Vec3(v.x,v.y,v.z).normalize();
+    }
+    java.util.List<LivingEntity> hits(LivingEntity source,LivingEntity rider,StormBeamVolume previous) {
+        var slices=sweepFrom(previous);
+        AABB area=bounds;
+        for(int i=1;i<slices.length;i++) area=area.minmax(slices[i].bounds);
+        // 先做便宜的几何排除，只有真正相交才查亲善关系和遮挡。
+        return source.level().getEntitiesOfClass(LivingEntity.class,area,e->{
+            if(e==source || e==rider || !e.isAlive() || e.isSpectator() || WitherStormEntity.isStormFamily(e)) return false;
+            boolean checked=false;
+            for(var slice:slices) {
+                var box=e.getBoundingBox();
+                if(!slice.mayIntersect(box) || !slice.intersects(box)) continue;
+                if(!checked && source.isAlliedTo(e)) return false;
+                checked=true;
+                if(slice.unobstructed(source,e)) return true;
+            }
+            return false;
+        });
+    }
+    boolean mayIntersect(AABB box) {
+        double x=(box.minX+box.maxX)*.5-origin.x,y=(box.minY+box.maxY)*.5-origin.y,z=(box.minZ+box.maxZ)*.5-origin.z;
+        double d=x*forward.x+y*forward.y+z*forward.z;
+        double r=(box.getXsize()+box.getYsize()+box.getZsize())*.5;
+        return d>=-r && d<=length+r && Math.abs(x*right.x+y*right.y+z*right.z)<=far+r
+                && Math.abs(x*up.x+y*up.y+z*up.z)<=far+r;
+    }
+    static void pull(LivingEntity source,double height,LivingEntity entity) {
+        double dx=source.getX()-entity.getX(),dy=source.getY()+height-entity.getY(),dz=source.getZ()-entity.getZ();
+        double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(dist<=1e-4) return;
+        Vec3 v=entity.getDeltaMovement();
+        double vertical=dy/dist*.25+v.y*.5;
+        if(dy>0 && entity.onGround()) vertical=Math.min(dy,Math.max(vertical,.25));
+        entity.setDeltaMovement(dx/dist*.25+v.x*.5,vertical,dz/dist*.25+v.z*.5);
+        entity.hasImpulse=true;
+        if(entity instanceof net.minecraft.world.entity.player.Player) entity.hurtMarked=true;
     }
     static double clip(LivingEntity source,Vec3 start,Vec3 dir,double limit) {
         Level level=source.level();

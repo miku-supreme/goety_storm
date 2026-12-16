@@ -51,7 +51,7 @@ public final class StormBeam {
         if (head.isInvisible() || !head.isAlive()) return false;
         Vec3 eye = head.getEyePosition();
         Vec3 forward = Vec3.directionFromRotation(head.getXRot(), head.getYHeadRot());
-        float reach=head instanceof WitherStormHeadEntity ? StormBeamVolume.REACH : StormBeamVolume.EARLY_REACH;
+        float reach=head instanceof CommandBlockWitherEntity c?StormBeamVolume.earlyReach(c.getSize()):StormBeamVolume.REACH;
         return frustum.isVisible(new AABB(eye, eye.add(forward.scale(reach+12))).inflate(24));
     }
 

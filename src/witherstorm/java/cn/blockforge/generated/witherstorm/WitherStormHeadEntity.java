@@ -49,6 +49,10 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     }
 
     private static final float TURN=2.0F;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> FINALE=
+            net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(FINALE,false);}
+    boolean inFinale(){return entityData.get(FINALE);}
 
     @Override
     protected float tickHeadTurn(float yaw,float distance) {
@@ -58,7 +62,19 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     }
 
     @Override
-    public int getMaxHeadYRot() { return 180; }
+    public int getMaxHeadYRot() { return 75; }
+
+    static float boundedYaw(float body,float desired) {
+        return body+Mth.clamp(Mth.wrapDegrees(desired-body),-75f,75f);
+    }
+
+    boolean canFace(LivingEntity candidate) {
+        if (!hasLivingResident() || getRider()!=null) return true;
+        double dx=candidate.getX()-getX(),dz=candidate.getZ()-getZ();
+        if(Math.hypot(dx,dz)<AXIS_EPSILON*.5) return true;
+        float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
+        return Math.abs(Mth.wrapDegrees(yaw-getYRot()))<=getMaxHeadYRot();
+    }
 
     /** 远程攻击目标先运行，视线控制随后运行。 */
     private final class BeamLookControl extends net.minecraft.world.entity.ai.control.LookControl {
@@ -165,7 +181,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         float beforeYaw=getYHeadRot(), beforePitch=getXRot();
         super.tick();
         if (getRider()==null && tickCount>1) {
-            setYHeadRot(Mth.approachDegrees(beforeYaw,getYHeadRot(),TURN));
+            float desired=hasLivingResident()?boundedYaw(getYRot(),getYHeadRot()):getYHeadRot();
+            setYHeadRot(Mth.approachDegrees(beforeYaw,desired,TURN));
             setXRot(Mth.approachDegrees(beforePitch,getXRot(),TURN));
             yHeadRotO=beforeYaw;
             xRotO=beforePitch;
@@ -195,6 +212,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             this.setPos(this.getX(), 0.0D, this.getZ());
         }
         if (!this.hasLivingResident()) {
+            if(getResidentWitherStorm()!=null) {entityData.set(FINALE,true);return;}
+            if(isInvisible()) return;
             for (LivingEntity nearby : this.level().getEntitiesOfClass(LivingEntity.class,
                     this.getBoundingBox().inflate(4.0D))) {
                 if (nearby == this || !nearby.isAlive() || this.isAlliedTo(nearby)
@@ -225,7 +244,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         }
 
         LivingEntity target = this.getTarget();
-        if (target != null && this.isAlliedTo(target)) {
+        if (target != null && (this.isAlliedTo(target) || !canFace(target))) {
             this.setTarget(null);
             target = null;
         }
@@ -342,26 +361,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     private List<LivingEntity> findBeamTargets() {
         StormBeamVolume volume=StormBeamVolume.of(this,false,isSplitting());
-        StormBeamVolume[] slices=volume.sweepFrom(previousBeam);
+        List<LivingEntity> hits=volume.hits(this,getRider(),previousBeam);
         previousBeam=volume;
-        AABB area=volume.bounds;
-        for(int i=1;i<slices.length;i++) area=area.minmax(slices[i].bounds);
-        Vec3 origin=volume.origin;
-        Player rider = this.getRider();
-        List<LivingEntity> hits = new ArrayList<>();
-        for (LivingEntity candidate : this.level().getEntitiesOfClass(LivingEntity.class, area,
-                e -> e != this && e != rider && e.isAlive() && !e.isSpectator()
-                        && !this.isAlliedTo(e)
-                        && !(e instanceof WitherStormPartEntity)
-                        && !(e instanceof WitherStormEntity))) {
-            for (StormBeamVolume slice:slices) {
-                if (slice.intersects(candidate.getBoundingBox()) && slice.unobstructed(this,candidate)) {
-                    hits.add(candidate);
-                    break;
-                }
-            }
-        }
-        hits.sort(Comparator.comparingDouble(e -> e.distanceToSqr(origin)));
         return hits;
     }
 
@@ -388,23 +389,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     }
 
     private void pullTowardMouth(LivingEntity entity) {
-        double dx = this.getX() - entity.getX();
-        double dy = this.getY() + this.partEyeHeight() - entity.getY();
-        double dz = this.getZ() - entity.getZ();
-        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist <= 1.0E-4D) {
-            return;
-        }
-        Vec3 v = entity.getDeltaMovement();
-        double vertical=dy / dist * 0.25D + v.y * 0.5D;
-        // 低仰角起步时给足原牵引分量，避免地面摩擦和重力抵消；不将上方目标继续向上推。
-        if (dy>0 && entity.onGround()) vertical=Math.min(dy,Math.max(vertical,0.25D));
-        entity.setDeltaMovement(
-                dx / dist * 0.5D * 0.5D + v.x * 0.5D,
-                vertical,
-                dz / dist * 0.5D * 0.5D + v.z * 0.5D);
-        entity.hasImpulse=true;
-        if (entity instanceof Player) entity.hurtMarked=true;
+        StormBeamVolume.pull(this,partEyeHeight(),entity);
         this.applyBeamDebuffs(entity);
     }
 
@@ -532,7 +517,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     @Override
     public void performRangedAttack(LivingEntity target, float velocity) {
-        if (this.level().isClientSide || this.isInvisible() || this.isAlliedTo(target)) {
+        if (this.level().isClientSide || this.isInvisible() || this.isAlliedTo(target) || !canFace(target)) {
             return;
         }
         Vec3 look = this.getLookAngle();

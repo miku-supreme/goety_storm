@@ -26,9 +26,11 @@ final class StormTerrain {
     record Layer(float u0,float u1,float v0,float v1,int tint) {
         Layer(TextureAtlasSprite s,int tint){this(s.getU0(),s.getU1(),s.getV0(),s.getV1(),tint);}
     }
-    record Material(Layer[] faces,Layer[] overlays) {}
+    record Material(Layer[] faces,Layer[] overlays,int[] costs) {
+        Material(Layer[] faces,Layer[] overlays){this(faces,overlays,StormDebris.costs(overlays));}
+    }
     private final Sample[][] columns=new Sample[COLUMNS][];
-    record Ground(BlockPos pos,boolean water,boolean lava,int color) {}
+    record Ground(BlockPos pos,boolean water,boolean lava,BlockState state,BlockPos floor) {}
     final Ground[] groundPoints=new Ground[COLUMNS];
     private final Map<Sample,Material> baked=new HashMap<>();
     private Sample[] pool=new Sample[0], assigned=new Sample[0];
@@ -82,7 +84,7 @@ final class StormTerrain {
             if(count>0 && y<ground-6) break;
             if(count==0) {
                 ground=y;
-                groundPoints[i]=new Ground(liquid==null?pos.immutable():liquid,liquid!=null&&!lava,lava,s.getMapColor(world,pos).col);
+                groundPoints[i]=new Ground(liquid==null?pos.immutable():liquid,liquid!=null&&!lava,lava,s,pos.immutable());
             }
             // 地表、浅层和下部基质，海床不按水面高度截断。
             if(count==2 && y>ground-6 && world.dimension()!=Level.END) continue;

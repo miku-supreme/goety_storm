@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, WitherStormModel> {
     private final net.minecraft.client.model.geom.ModelPart extra;
     private final StormTentacleMotion motion;
+    private final net.minecraft.client.model.geom.ModelPart dyingBody;
 
     static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "textures/entity/wither_storm.png");
@@ -20,6 +21,7 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
         super(context, new WitherStormModel(context.bakeLayer(WitherStormModel.LAYER)), 16.0F);
         extra=context.bakeLayer(WitherStormTentacleModel.LAYER);
         motion=new StormTentacleMotion(extra,false);
+        dyingBody=context.bakeLayer(WitherStormBodyModel.LAYER);
         this.addLayer(new WitherStormBodyLayer(this,
                 context.bakeLayer(WitherStormBodyModel.LAYER)));
     }
@@ -27,6 +29,10 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
     @Override
     public void render(WitherStormEntity storm, float yaw, float partial, PoseStack pose,
             net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        if(storm.deathPhase()>0 && !storm.doesntContainACommandBlock()) {
+            if(!storm.isInvisible()) StormFinale.draw(storm,partial,pose,buffers,getModel().root(),dyingBody);
+            return;
+        }
         super.render(storm,yaw,partial,pose,buffers,light);
         if (!storm.isInvisible() && storm.isAlive() && !StormSky.drawnInSky(storm)) {
             StormDebris.body(storm,partial,pose,buffers);
@@ -61,8 +67,7 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
 
     @Override
     protected void scale(WitherStormEntity storm, PoseStack poseStack, float partialTick) {
-        float birth=StormTransition.scale(storm,partialTick);
-        if(birth<1) poseStack.scale(birth,birth,birth);
+        StormTransition.fit(storm,poseStack,partialTick);
         if (storm.doesntContainACommandBlock()) {
             poseStack.scale(WitherStormEntity.SPLIT_SCALE, WitherStormEntity.SPLIT_SCALE,
                     WitherStormEntity.SPLIT_SCALE);

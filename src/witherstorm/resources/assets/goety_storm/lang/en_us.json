@@ -50,5 +50,9 @@
   "advancement.goety_storm.kill_wither_storm_potion.title": "Finders Keepers",
   "advancement.goety_storm.kill_wither_storm_potion.description": "Put down the Wither Storm's first form.",
   "advancement.goety_storm.kill_wither_storm.title": "The End Of The Beginning",
-  "advancement.goety_storm.kill_wither_storm.description": "Kill the Wither Storm..."
+  "advancement.goety_storm.kill_wither_storm.description": "Kill the Wither Storm...",
+  "advancement.goety_storm.summon_command_block_wither.title": "It's Really Starting!",
+  "advancement.goety_storm.summon_command_block_wither.description": "Summon the Command Block Wither.",
+  "advancement.goety_storm.wither_storm_full.title": "The day I return, all traitors shall die!",
+  "advancement.goety_storm.wither_storm_full.description": "Grow your Wither Storm to its complete form."
 }

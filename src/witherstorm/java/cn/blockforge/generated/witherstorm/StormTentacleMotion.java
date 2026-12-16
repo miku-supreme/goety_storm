@@ -35,8 +35,8 @@ final class StormTentacleMotion {
             apply(arm.getId(), now+(double)partial);
             return;
         }
-        // 保持本次起手姿态作为插值起点，回收末刻和自然摆动重新对齐。
-        apply(arm.getId(), age<=arm.impactTick() ? start : start+arm.endTick());
+        // 自然摆动的时间轴贯穿整个拍击，回收时不切换待机帧。
+        apply(arm.getId(),now+(double)partial);
         var target = arm.level().getEntity(arm.strikeTarget());
         Vector3f offset = new Vector3f(arm.strikeOffset());
         if (target != null && target.isAlive()) {
@@ -68,13 +68,13 @@ final class StormTentacleMotion {
         turn=(float)Math.atan2(Math.sin(turn),Math.cos(turn));
         // 模型局部负 Y 向上。先将整条触手向上抬起，再沿目标所在的竖直平面压下。
         float top=hit*.55f;
-        float lift=StormSky.smooth(age/top);
         float fall=StormSky.smooth((age-top)/(hit-top));
         float release=StormSky.smooth((age-hit-1)/(end-hit-1f));
-        float weight=lift*(1-release);
+        float weight=StormSky.smooth(age/top)*(1-release);
         float pitch=(float)Math.atan2(aim.y,horizontal);
         float raised=heavy ? -1.16f : -.93f;
         float angle=Mth.lerp(fall,Math.min(raised,pitch),pitch);
+        // 从固定中性姿态求旋转，避免实时待机四元数跨半球时突然反向。
         Quaternionf first=new Quaternionf().rotationX(-base.xRot).rotateY(azimuth).rotateX(-Mth.HALF_PI-raised);
         Quaternionf follow=new Quaternionf().rotationX(-base.xRot).rotateY(turn*weight)
                 .rotateX(base.xRot);
@@ -84,11 +84,15 @@ final class StormTentacleMotion {
             ModelPart b=chain[i];
             Quaternionf q=new Quaternionf().rotationZYX(b.zRot,b.yRot,b.xRot);
             if (i==0) {
-                q.slerp(first,weight).rotateX((raised-angle)*weight).premul(follow);
+                q.slerp(new Quaternionf(),weight).mul(new Quaternionf().slerp(first,weight))
+                        .rotateX((raised-angle)*weight).premul(follow);
             } else {
                 // 接触段以前保持伸直，后续骨节沿落面展开；在关节间平滑分摊转角。
+                float lag=i*hit*.025f;
+                float engage=StormSky.smooth((age-lag)/(hit-lag));
+                float recover=StormSky.smooth((age-hit-1-lag)/(end-hit-1-lag));
                 float tail=angle*StormSky.smooth((along-distance)/(lengths[i]+lengths[i-1]))*fall;
-                q.slerp(new Quaternionf().rotationX(tail-previousTail),weight);
+                q.slerp(new Quaternionf().rotationX(tail-previousTail),engage*(1-recover));
                 previousTail=tail;
             }
             along+=lengths[i];

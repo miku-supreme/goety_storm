@@ -25,7 +25,7 @@ final class WitherStormBodyLayer extends RenderLayer<WitherStormEntity, WitherSt
             WitherStormEntity storm, float limbSwing, float limbSwingAmount, float partialTick,
             float ageInTicks, float netHeadYaw, float headPitch) {
         poseStack.pushPose();
-        transformBody(poseStack, storm.getMaxHealth(), storm.getSize(), storm.isShiftKeyDown(), storm.tickCount + partialTick);
+        transformBody(poseStack, storm.doesntContainACommandBlock()?1000f:storm.getMaxHealth(), storm.getSize(), storm.isShiftKeyDown(), storm.tickCount + partialTick);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(
                 WitherStormRenderer.TEXTURE_OUTER));
         this.modelMatter.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY,

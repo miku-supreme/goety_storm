@@ -75,9 +75,10 @@ public final class WitherStormCommand {
     private static int stormGrow(CommandContext<CommandSourceStack> context, boolean add) {
         CommandSourceStack source = context.getSource();
         ServerLevel level = source.getLevel();
-        List<WitherStormEntity> storms = level.getEntitiesOfClass(WitherStormEntity.class, searchArea(source));
+        List<WitherStormEntity> storms = level.getEntitiesOfClass(WitherStormEntity.class, searchArea(source),
+                storm -> storm.isAlive() && !storm.doesntContainACommandBlock());
         if (storms.isEmpty()) {
-            source.sendFailure(Component.literal("128 格内没有可以成长的凋灵风暴。"));
+            source.sendFailure(Component.literal("128 格内没有可以成长的完整凋灵风暴。"));
             return 0;
         }
         int value = add

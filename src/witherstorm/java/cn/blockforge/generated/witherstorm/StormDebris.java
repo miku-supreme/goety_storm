@@ -22,7 +22,18 @@ final class StormDebris {
     private static final int[][] FACE = {{1,0,0,0,1,0,0,0,1},{0,0,0,0,0,1,0,1,0},
             {0,1,0,0,0,1,1,0,0},{0,0,0,1,0,0,0,0,1},{0,0,1,1,0,0,0,1,0},{0,0,0,0,1,0,1,0,0}};
     private static final float[] SHADE = {.79f,.71f,1,.48f,.86f,.65f};
-    private record Face(float x,float y,float z,int side) {}
+    private record Face(int side,Corner[] corners) {}
+    private record Corner(float x,float y,float z,int u,int v) {}
+    private static Face face(float x,float y,float z,int side) {
+        int[] f=FACE[side];
+        Corner[] corners=new Corner[4];
+        for(int i=0;i<4;i++) {
+            int u=i==1||i==2?1:0,v=i>=2?1:0;
+            int dx=u*f[3]+v*f[6],dy=u*f[4]+v*f[7],dz=u*f[5]+v*f[8];
+            corners[i]=new Corner(x+f[0]+dx,y+f[1]+dy,z+f[2]+dz,side<2?dz:dx,side==2||side==3?dz:1-dy);
+        }
+        return new Face(side,corners);
+    }
     private static final Face[][] MESH = new Face[SHAPES.length][];
     static {
         for(int s=0;s<SHAPES.length;s++) {
@@ -33,7 +44,7 @@ final class StormDebris {
                     int dx=side==0?1:side==1?-1:0, dy=side==2?1:side==3?-1:0, dz=side==4?1:side==5?-1:0;
                     for(int j=0;j<shape.length;j+=3) if(shape[i]+dx==shape[j] && shape[i+1]+dy==shape[j+1]
                             && shape[i+2]+dz==shape[j+2]) continue sides;
-                    faces.add(new Face(shape[i]-.5f,shape[i+1]-.5f,shape[i+2]-.5f,side));
+                    faces.add(face(shape[i]-.5f,shape[i+1]-.5f,shape[i+2]-.5f,side));
                 }
             }
             MESH[s]=faces.toArray(Face[]::new);
@@ -64,7 +75,7 @@ final class StormDebris {
         float finalStage=StormSky.smooth((float)(size-WitherStormEntity.THUNDER_SIZE)/
                 (WitherStormEntity.FISSION_SIZE-WitherStormEntity.THUNDER_SIZE));
         float lod=1-.86f*StormSky.smooth((float)(distance-90)/650);
-        return Math.round(1.4f*limit*(split?.5f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
+        return Math.round(1.4f*limit*(split?.25f:.25f+growth*(2f/3-.25f)+finalStage/3)*lod);
     }
     // 三段连续轨迹：外部捕获、斜向绕行、向内收紧。不同碎块的倾角和速度不共用。
     static double phase(int key,double time) { return time/(300+random(key+1)*420)+random(key+2); }
@@ -125,15 +136,20 @@ final class StormDebris {
         float r=radius(hp,split);
         Matrix4f matrix=new Matrix4f();
         Vector3f point=new Vector3f();
+        Vector3f anchor=new Vector3f();
+        float envelope=0;
+        double localTime=time-.005*drop*drop;
+        org.joml.FrustumIntersection clip=new org.joml.FrustumIntersection(
+                new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix()).mul(base));
         for(int i=0;i<count;i++) {
             if((far?farLeft:bodyLeft)<24) break;
             int key=id*0x9e3779b9+i*137;
-            float visible=appearance(key,fade);
-            if(visible<=.004f) continue;
             int group=i%10<7?i-i%10:i;
             int orbitKey=id*0x9e3779b9+group*137;
-            double localTime=time-.005*drop*drop;
-            float envelope=orbit(point,orbitKey,localTime,r);
+            if(group==i) envelope=orbit(anchor,orbitKey,localTime,r);
+            float visible=appearance(key,fade);
+            if(visible<=.004f) continue;
+            point.set(anchor);
             float spread=(.018f+.099f*random(key+21))*r;
             point.add((random(key+22)-.5f)*spread,(random(key+23)-.5f)*spread,(random(key+24)-.5f)*spread);
             if(drop>0) {
@@ -145,15 +161,21 @@ final class StormDebris {
             if(scale<.025f) continue;
             float detail=random(key+30);
             int shape=far || distance>320 || detail<.82f ? 0 : shape(key,distance);
+            // 保守球完整包住旋转后的组合，只剔除整个视锥外的网格，不替换任何一个面。
+            if(!clip.testSphere(point.x,point.y,point.z,scale*(shape==0?1:3)*(far?1.28f:1))) continue;
             StormTerrain.Material material=terrain.material(i,key,(long)Math.floor(phase(orbitKey,localTime)));
             if(material==null) continue;
-            int cost=MESH[shape].length*4;
-            for(Face face:MESH[shape]) if(material.overlays()[face.side]!=null) cost+=4;
+            int cost=material.costs()[shape];
             if(far) { if(cost>farLeft) continue; farLeft-=cost; }
             else { if(cost>bodyLeft) continue; bodyLeft-=cost; }
             if(far) scale*=1.28f;
             block(out,matrix.set(base),point,key,scale,time,shape,material,far,visible);
         }
+    }
+    static int[] costs(StormTerrain.Layer[] overlays) {
+        int[] costs=new int[MESH.length];
+        for(int i=0;i<MESH.length;i++) for(Face face:MESH[i]) costs[i]+=overlays[face.side]==null?4:8;
+        return costs;
     }
     private static int shape(int key,double distance) {
         float pick=random(key+12);
@@ -220,8 +242,6 @@ final class StormDebris {
         Face[] mesh=MESH[shape];
         for(int faceIndex=0;faceIndex<mesh.length;faceIndex++) {
             Face face=mesh[faceIndex];
-            int[] f=FACE[face.side];
-            float x=face.x+f[0],y=face.y+f[1],z=face.z+f[2];
             float shade=SHADE[face.side]*.60f;
             for(int layer=0;layer<2;layer++) {
                 StormTerrain.Layer tex=(layer==0?material.faces():material.overlays())[face.side];
@@ -230,13 +250,12 @@ final class StormDebris {
                 int red=(int)(shade*(far?24:142)*((tint>>16)&255)/255f);
                 int green=(int)(shade*(far?13:125)*((tint>>8)&255)/255f);
                 int blue=(int)(shade*(far?34:166)*(tint&255)/255f);
-                for(int i=0;i<4;i++) {
-                    int u=(i==1||i==2)?1:0,v=i>=2?1:0;
-                    int dx=u*f[3]+v*f[6],dy=u*f[4]+v*f[7],dz=u*f[5]+v*f[8];
-                    int tx=face.side<2?dz:dx,ty=face.side==2||face.side==3?dz:1-dy;
-                    out.vertex(m,x+dx,y+dy,z+dz).color(red,green,blue,(int)(255*fade))
-                            .uv(tx==0?tex.u0():tex.u1(),ty==0?tex.v0():tex.v1())
-                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xf000f0).normal(0,1,0).endVertex();
+                for(Corner c:face.corners) {
+                    float x=m.m00()*c.x+m.m10()*c.y+m.m20()*c.z+m.m30();
+                    float y=m.m01()*c.x+m.m11()*c.y+m.m21()*c.z+m.m31();
+                    float z=m.m02()*c.x+m.m12()*c.y+m.m22()*c.z+m.m32();
+                    out.vertex(x,y,z,red/255f,green/255f,blue/255f,fade,c.u==0?tex.u0():tex.u1(),
+                            c.v==0?tex.v0():tex.v1(),OverlayTexture.NO_OVERLAY,0xf000f0,0,1,0);
                 }
             }
         }

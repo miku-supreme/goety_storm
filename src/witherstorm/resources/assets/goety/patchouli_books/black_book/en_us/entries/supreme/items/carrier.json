@@ -1,0 +1,13 @@
+{
+  "name": "Carrier",
+  "icon": "goety_storm:carrier",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Your experiments with the Tesseract led you to a cheaper way to carry your servants. The Carrier holds only one servant at a time, but unlike the Tesseract, it does not matter how many slots that servant would normally occupy."
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_storm:carrier"}
+  ]
+}

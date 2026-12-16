@@ -1,0 +1,13 @@
+{
+  "name": "Storm Controller",
+  "icon": "goety_storm:storm_controller",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A creation of this size is hard to control. Even getting it into a Tesseract to take it with you has proved frustrating. After much research, you have finally devised an instrument that lets you command this living calamity."
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_storm:storm_controller"}
+  ]
+}

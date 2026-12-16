@@ -1,0 +1,13 @@
+{
+  "name": "风暴统御仪",
+  "icon": "goety_storm:storm_controller",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "如此庞大的造物无法进行有效的控制，甚至很难收入方匣进行携带，这令你很是苦恼。经过一段时间的研究，你成功找出了如何利用装置控制这位天灾级造物的方法。"
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_storm:storm_controller"}
+  ]
+}

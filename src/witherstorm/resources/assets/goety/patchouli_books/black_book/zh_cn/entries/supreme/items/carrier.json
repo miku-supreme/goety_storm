@@ -1,0 +1,13 @@
+{
+  "name": "召唤师生物载体",
+  "icon": "goety_storm:carrier",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "经过方匣的尝试，你尝试出了这种便宜的仆从携带道具，更加便宜，但是只能携带单只仆从，但是不一样的是，这不被占用所限制。"
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_storm:carrier"}
+  ]
+}

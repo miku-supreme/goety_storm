@@ -1232,11 +1232,8 @@ public class WitherStormEntity extends Summoned
             }
         }
 
-        if (this.deathTicks == 1) {
-            for (ServerPlayer player : ((ServerLevel) this.level()).players()) {
-                this.level().playSound(null, player.blockPosition(), this.getDeathSound(),
-                        this.getSoundSource(), this.getSoundVolume(), 1.0F);
-            }
+        if (this.deathTicks == 1 && !doesntContainACommandBlock() && getOwnerId() != null) {
+            broadcastDeathCue();
         }
 
         if (this.doesntContainACommandBlock()) {
@@ -1302,7 +1299,7 @@ public class WitherStormEntity extends Summoned
         if (!trigger || part == null || part.getResidentWitherStorm() == null) {
             return;
         }
-        this.playSound(this.getHurtSound(this.damageSources().generic()), this.getSoundVolume(), 2.0F);
+        playBreakCue(part instanceof WitherStormHeadEntity ? 4 : deathTicks == 180 ? 2 : 1);
         this.level().explode(this, part.getX(), part.getY(), part.getZ(), radius,
                 this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                         ? Level.ExplosionInteraction.MOB
@@ -1312,15 +1309,29 @@ public class WitherStormEntity extends Summoned
         part.setInvisible(true);
     }
 
+    private void playBreakCue(int layers) {
+        SoundEvent cue = getHurtSound(damageSources().generic());
+        for (int i = 0; i < layers; i++) playSound(cue, getSoundVolume(), 2.0F);
+    }
+
+    // 上游两个独立节点；每位听众只收一份，不随实体移除或背景音乐停止而中断。
+    private void broadcastDeathCue() {
+        if (isSilent() || !(level() instanceof ServerLevel server)) return;
+        for (ServerPlayer listener : server.players()) {
+            listener.playNotifySound(WitherStormSounds.WITHER_STORM_DEATH.get(), getSoundSource(), getSoundVolume(), 1.0F);
+        }
+    }
+
     private void finishDeath() {
         if (this.centerHead != null && this.centerHead.getResidentWitherStorm() != null) {
-            this.playSound(this.getHurtSound(this.damageSources().generic()), this.getSoundVolume(), 2.0F);
+            playBreakCue(4);
             this.level().explode(this, this.centerHead.getX(), this.centerHead.getY(),
                     this.centerHead.getZ(), 9.0F,
                     this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
                             ? Level.ExplosionInteraction.MOB
                             : Level.ExplosionInteraction.NONE);
         }
+        broadcastDeathCue();
         for (WitherStormEntity other : this.level().getEntitiesOfClass(WitherStormEntity.class,
                 this.getBoundingBox().inflate(256.0D))) {
             if (other != this && other.doesntContainACommandBlock()) {
@@ -1365,10 +1376,11 @@ public class WitherStormEntity extends Summoned
     }
 
     @Override
+    @Nullable
     protected SoundEvent getDeathSound() {
-        return this.doesntContainACommandBlock()
-                ? WitherStormSounds.WITHER_STORM_HURT.get()
-                : WitherStormSounds.WITHER_STORM_DEATH.get();
+        // 有主完整体由死亡时间轴统一发声，避免原版致死伤害与客户端死亡事件再播一遍。
+        if (doesntContainACommandBlock()) return WitherStormSounds.WITHER_STORM_HURT.get();
+        return getOwnerId() == null ? WitherStormSounds.WITHER_STORM_DEATH.get() : null;
     }
 
     @Override

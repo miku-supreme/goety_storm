@@ -140,7 +140,8 @@
     "sounds": [
       {
         "name": "goety_storm:witherstorm/witherstormdeath",
-        "stream": true
+        "stream": false,
+        "preload": true
       }
     ],
     "subtitle": "subtitles.witherstorm.death"

@@ -85,9 +85,11 @@ final class StormBeamVolume {
         double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
         if(dist<=1e-4) return;
         Vec3 v=entity.getDeltaMovement();
-        double vertical=dy/dist*.25+v.y*.5;
-        if(dy>0 && entity.onGround()) vertical=Math.min(dy,Math.max(vertical,.25));
-        entity.setDeltaMovement(dx/dist*.25+v.x*.5,vertical,dz/dist*.25+v.z*.5);
+        // 召唤师的群体牵引系数只应用一次，早期命令方块凋灵沿用原系数。
+        double force=source instanceof WitherStormHeadEntity ? .75D*.75D : .25D;
+        double vertical=dy/dist*force+v.y*.5;
+        if(dy>0 && entity.onGround()) vertical=Math.min(dy,Math.max(vertical,force));
+        entity.setDeltaMovement(dx/dist*force+v.x*.5,vertical,dz/dist*force+v.z*.5);
         entity.hasImpulse=true;
         if(entity instanceof net.minecraft.world.entity.player.Player) entity.hurtMarked=true;
     }

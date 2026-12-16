@@ -540,6 +540,14 @@ public class WitherStormEntity extends Summoned
             this.getLookControl().setLookAt(target, 3.0F, 0.0F);
             return;
         }
+        // 捕食只抑制朝随机航点扭身。推进、护卫公转、追赶主人和传送完全独立。
+        if (!isCommanded() && !isShiftKeyDown() && !isStaying()
+                && ((centerHead!=null && centerHead.feeding()) || (leftHead!=null && leftHead.feeding())
+                    || (rightHead!=null && rightHead.feeding()))) {
+            Vec3 forward=Vec3.directionFromRotation(0,getYHeadRot());
+            getLookControl().setLookAt(getX()+forward.x,getEyeY(),getZ()+forward.z,3.0F,0.0F);
+            return;
+        }
         this.getLookControl().setLookAt(this.getMoveControl().getWantedX(), this.getY(),
                 this.getMoveControl().getWantedZ(), 3.0F, 0.0F);
     }

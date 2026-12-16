@@ -90,7 +90,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 this.lookAtCooldown = 0;
                 return; // 骑乘时仍由玩家直接控制。
             }
-            LivingEntity target = mob.getTarget();
+            LivingEntity target = feeding() ? prey : mob.getTarget();
             tracking = target != null && target.isAlive() && !mob.isInvisible() && !mob.isAlliedTo(target);
             if (tracking) {
                 setLookAt(target, TURN, TURN);
@@ -252,6 +252,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             target = null;
         }
         if (this.isInvisible()) previousBeam=null;
+        LivingEntity previousPrey=prey;
+        prey=null;
         List<LivingEntity> beamHits = this.isInvisible()
                 ? List.of() : this.findBeamTargets();
 
@@ -262,6 +264,10 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 if (hit != primary) {
                     this.attractBeamHit(hit);
                 }
+                // 只保留已进入光束的合法猎物，不向 AI 写入额外目标。
+                if(getRider()==null && !hit.isInvulnerable() && !StormBeamDamage.isBoss(hit)
+                        && !(hit instanceof EnderMan) && !hit.isInvisible() && eligible(hit,hit!=primary)
+                        && (prey==null || hit==previousPrey || (prey!=previousPrey && hit==primary))) prey=hit;
             }
             if (primary != null && primary.getHealth() > 0.0F) {
                 if (beamHits.contains(primary) && (!(primary instanceof Mob mob) || !mob.isInvulnerable())) {
@@ -274,6 +280,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                     }
                     this.tickTargetSpecial(primary);
                 }
+                if(beamHits.contains(primary) && primary==damagedBoss
+                        && level().getGameTime()-lastBossHit<StormBeamDamage.INTERVAL) prey=primary;
                 if (this.distanceToSqr(primary) < 512.0D) {
                     this.openMouthCounter = 5;
                     if ((this.tickCount + this.getId()) % 10 == 0) {
@@ -283,6 +291,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             }
         }
 
+        if(prey!=null) lastCapture=level().getGameTime();
+        if(damagedBoss!=primary || level().getGameTime()-lastBossHit>=StormBeamDamage.INTERVAL) damagedBoss=null;
         AABB mouth = this.getBoundingBox().inflate(4.0D);
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, mouth)) {
             if (victim == this || !victim.isAlive() || victim.isSpectator()
@@ -361,6 +371,21 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     private static final String KEY_BEAM_PULL_LAST = "goety_storm:beam_pull_last";
 
     private StormBeamVolume previousBeam;
+    @Nullable private LivingEntity prey;
+    @Nullable private LivingEntity damagedBoss;
+    private long lastBossHit;
+    private long lastCapture;
+
+    boolean feeding() {
+        if(prey==null) return false;
+        long elapsed=level().getGameTime()-lastCapture;
+        if(elapsed<0 || elapsed>1 || isInvisible() || !isAlive() || getRider()!=null || !hasLivingResident()
+                || !prey.isAlive() || prey.isInvisible() || prey.isInvulnerable() || !eligible(prey,prey!=getTarget())) {
+            prey=null;
+            return false;
+        }
+        return true;
+    }
 
     private List<LivingEntity> findBeamTargets() {
         StormBeamVolume volume=StormBeamVolume.of(this,false,isSplitting());
@@ -440,7 +465,10 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 mob.setTarget(this);
             }
             if (StormBeamDamage.isBoss(target)) {
-                StormBeamDamage.apply(this, target);
+                if(StormBeamDamage.apply(this,target)) {
+                    damagedBoss=target;
+                    lastBossHit=level().getGameTime();
+                }
             } else {
                 this.pullTowardMouth(target);
             }

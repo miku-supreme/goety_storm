@@ -30,24 +30,25 @@ final class StormBeamDamage {
         return entity.isMultipartEntity() || entity.getMaxHealth() >= 200.0F;
     }
 
-    static void apply(Entity attacker, LivingEntity entity) {
+    static boolean apply(Entity attacker, LivingEntity entity) {
         if (entity.level().isClientSide || !entity.isAlive()) {
-            return;
+            return false;
         }
         CompoundTag data = entity.getPersistentData();
         long now = entity.level().getGameTime();
         long last = data.getLong(KEY_LAST);
         if (last != 0L && now - last < INTERVAL) {
-            return;
+            return false;
         }
         data.putLong(KEY_LAST, now);
         float damage = BASE_DAMAGE + entity.getMaxHealth() * MAX_HEALTH_FRACTION;
         entity.invulnerableTime = 0;
         boolean applied = entity.hurt(entity.damageSources().wither(), damage);
         if (!applied) {
-            entity.hurt(new DamageSource(entity.level().registryAccess()
+            return entity.hurt(new DamageSource(entity.level().registryAccess()
                     .registryOrThrow(Registries.DAMAGE_TYPE)
                     .getHolderOrThrow(PIERCING_STRIKE), attacker), damage);
         }
+        return true;
     }
 }

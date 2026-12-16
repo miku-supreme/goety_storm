@@ -45,7 +45,6 @@ public final class WitherStormCommand {
                                         .executes(context -> stormClean(context, true)))))
                 .then(Commands.literal("commandblockwither")
                         .then(Commands.literal("evolve").executes(c->transition(c,false,false)))
-                        .then(Commands.literal("preview").then(Commands.literal("evolve").executes(c->transition(c,false,true))))
                         .then(Commands.literal("info")
                                 .executes(WitherStormCommand::commandBlockWitherInfo))
                         .then(Commands.literal("add")

@@ -35,13 +35,6 @@ final class CommandBlockWitherBodyLayer
             CommandBlockWitherEntity wither, float limbSwing, float limbSwingAmount,
             float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         int size = wither.getSize();
-        if(size>=12250) {
-            float stage=StormSky.smooth((size-12250f)/(CommandBlockWitherEntity.EVOLVE_SIZE-12250));
-            poseStack.pushPose();
-            // 保持成熟形态的中心和已有外壳，只延续物质层，不改变独眼和光束的矩阵。
-            float spread=1+stage*(StormTransition.GROWTH-1);
-            poseStack.scale(spread,spread,spread);
-        }
 
         if (size >= 1000) {
             poseStack.pushPose();
@@ -81,7 +74,6 @@ final class CommandBlockWitherBodyLayer
             renderMatter(poseStack, buffer, packedLight);
             poseStack.popPose();
         }
-        if(size>=12250) poseStack.popPose();
     }
 
     private void renderMatter(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {

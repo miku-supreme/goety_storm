@@ -31,15 +31,14 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
             net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
         if(storm.deathPhase()>0 && !storm.doesntContainACommandBlock()) {
             if(!storm.isInvisible()) StormFinale.draw(storm,partial,pose,buffers,getModel().root(),dyingBody);
-            return;
-        }
-        super.render(storm,yaw,partial,pose,buffers,light);
-        if (!storm.isInvisible() && storm.isAlive() && !StormSky.drawnInSky(storm)) {
-            StormDebris.body(storm,partial,pose,buffers);
-            if(!storm.doesntContainACommandBlock() && storm.getHealth()>9000) {
+        } else super.render(storm,yaw,partial,pose,buffers,light);
+        if (!storm.isInvisible() && !StormSky.drawnInSky(storm)) {
+            if(storm.isAlive()) StormDebris.body(storm,partial,pose,buffers);
+            boolean dying=storm.deathPhase()>0;
+            if(!storm.doesntContainACommandBlock() && (dying?storm.deathPhase()<280:storm.getHealth()>9000)) {
                 float facing=net.minecraft.util.Mth.rotLerp(partial,storm.yBodyRotO,storm.yBodyRot);
                 var transform=StormGrowthArms.transform(storm.getMaxHealth(),storm.getSize(),storm.isShiftKeyDown(),storm.tickCount+partial);
-                var out=buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TEXTURE_OUTER));
+                var out=dying?null:buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TEXTURE_OUTER));
                 for(int i=StormGrowthArms.REAL;i<StormGrowthArms.SLOTS;i++) {
                     float s=StormGrowthArms.growth(i,storm.getMaxHealth())*StormStrikingTentacle.armScale(false,false);
                     if(s<=0) continue;
@@ -48,7 +47,8 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
                     pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180-StormGrowthArms.heading(i,facing)));
                     pose.scale(-s,-s,s);
                     motion.apply(storm.getId()*31+i,storm.level().getGameTime()+(double)partial);
-                    extra.render(pose,out,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+                    if(dying) StormFinale.arm(buffers,pose,extra,TEXTURE_OUTER,StormSky.smooth((storm.deathPhase()+partial-80)/200));
+                    else extra.render(pose,out,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
                     pose.popPose();
                 }
             }
@@ -67,8 +67,9 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
 
     @Override
     protected void scale(WitherStormEntity storm, PoseStack poseStack, float partialTick) {
-        StormTransition.fit(storm,poseStack,partialTick);
         if (storm.doesntContainACommandBlock()) {
+            float birth=StormTransition.scale(storm,partialTick);
+            poseStack.scale(birth,birth,birth);
             poseStack.scale(WitherStormEntity.SPLIT_SCALE, WitherStormEntity.SPLIT_SCALE,
                     WitherStormEntity.SPLIT_SCALE);
         }

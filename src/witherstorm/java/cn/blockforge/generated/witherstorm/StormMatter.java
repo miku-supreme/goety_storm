@@ -22,7 +22,7 @@ final class StormMatter {
         last=center;
         var mc=net.minecraft.client.Minecraft.getInstance();
         if(mc==null || mc.level==null || mc.options.particles().get()==net.minecraft.client.ParticleStatus.MINIMAL) return;
-        if(track.view.early() && track.view.size()<=12250) return;
+        if(track.view.early()) return;
         int channels=track.view.split()?4:16;
         for(int i=0;i<channels;i++) {
             // 原有每条物质流一百刻十个微粒，按刻分摊，绝不随帧率增加。

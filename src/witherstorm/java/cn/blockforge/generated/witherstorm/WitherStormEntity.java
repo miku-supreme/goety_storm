@@ -423,7 +423,6 @@ public class WitherStormEntity extends Summoned
     private void clientTick() {
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
             WitherStormMusic.tick(this);
-            StormVoices.ambient(this);
         });
         for (int i = 0; i < 15; i++) {
             this.level().addParticle(ParticleTypes.LARGE_SMOKE,
@@ -509,6 +508,7 @@ public class WitherStormEntity extends Summoned
             ((ServerLevel) this.level()).setWeatherParameters(0, 200, true, true);
         }
         if (isAlive()) this.heal(this.doesntContainACommandBlock() ? 1.0F : 2.0F);
+        if(!isSilent() && (tickCount+getId())%100==0) level().broadcastEntityEvent(this,HUM_SOUND);
 
     }
 
@@ -1186,6 +1186,15 @@ public class WitherStormEntity extends Summoned
             return;
         }
         if(!doesntContainACommandBlock()) {
+            if(deathTicks==1) {
+                long start=level().getGameTime()-1;
+                for(var part:allParts()) {
+                    int end=part==centerHead?300:part==rightHead?200:part==tentacle1?80:
+                            part==tentacle2?100:part==tentacledevourer1?110:
+                            part==tentacle3 || part==tentacle4?150:180;
+                    part.beginFinale(start,end);
+                }
+            }
             entityData.set(DEATH_PHASE,Math.min(300,deathTicks));
             if(deathTicks==180) for(var arm:growthArms) if(arm!=null) arm.setInvisible(true);
             if(deathTicks==300 && centerHead!=null) centerHead.setInvisible(true);
@@ -1316,9 +1325,15 @@ public class WitherStormEntity extends Summoned
         return Math.min(super.getExperienceReward(), MAX_DEATH_XP);
     }
 
-    @Override
-    protected SoundEvent getAmbientSound() {
-        return null;
+    private static final byte AMBIENT_SOUND=-101,HUM_SOUND=-103;
+    @Override protected SoundEvent getAmbientSound(){return WitherStormSounds.WITHER_STORM_AMBIENT.get();}
+    @Override public void playAmbientSound(){
+        if(!level().isClientSide && isAlive() && !isSilent()) level().broadcastEntityEvent(this,AMBIENT_SOUND);
+    }
+    @Override public void handleEntityEvent(byte event){
+        if(event==AMBIENT_SOUND) DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->StormVoices.ambient(this));
+        else if(event==HUM_SOUND) DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->StormVoices.play(this,WitherStormSounds.COMMAND_BLOCK_WITHER_HUM.get(),.25f,1));
+        else super.handleEntityEvent(event);
     }
 
     @Override

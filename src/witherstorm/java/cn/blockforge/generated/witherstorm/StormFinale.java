@@ -31,10 +31,34 @@ final class StormFinale {
         rays(buffers.getBuffer(RenderType.lightning()),pose,age,StormDebris.radius(e.getMaxHealth(),false));
         pose.popPose();
     }
-    private static void dissolve(MultiBufferSource buffers,PoseStack pose,ModelPart model,ResourceLocation texture,float t) {
+    static void dissolve(MultiBufferSource buffers,PoseStack pose,ModelPart model,ResourceLocation texture,float t) {
         if(t>=1) return;
         model.render(pose,buffers.getBuffer(RenderType.dragonExplosionAlpha(MASK)),0xf000f0,OverlayTexture.NO_OVERLAY,1,1,1,t);
         model.render(pose,buffers.getBuffer(RenderType.entityDecal(texture)),0xf000f0,OverlayTexture.NO_OVERLAY,1,1,1,1);
+    }
+    static float progress(float age,int end) {
+        return StormSky.smooth((age-end*.5f)/(end*.5f));
+    }
+    static float segment(float t,int index) {
+        return StormSky.smooth(2*t-1+index/10f);
+    }
+    static void arm(MultiBufferSource buffers,PoseStack pose,ModelPart root,ResourceLocation texture,float t) {
+        if(t>=1) return;
+        pose.pushPose();
+        try {
+            root.translateAndRotate(pose);
+            ModelPart bone=root.getChild("tentecle_block");
+            for(int i=0;i<=10;i++) {
+                String name=i<4?"base_"+(i+1):i<7?"middle_"+(i-3):"tip_"+(i-6);
+                ModelPart child=i==10?null:bone.getChild("tentecle_"+name);
+                boolean visible=child!=null && child.visible;
+                if(child!=null) child.visible=false;
+                try {dissolve(buffers,pose,bone,texture,segment(t,i));}
+                finally {if(child!=null) child.visible=visible;}
+                bone.translateAndRotate(pose);
+                bone=child;
+            }
+        } finally {pose.popPose();}
     }
     static void rays(VertexConsumer out,PoseStack pose,float age,float radius) {
         float t=Mth.clamp(age/300,0,1),fade=1-StormSky.smooth((age-280)/20);

@@ -27,19 +27,6 @@ public final class CommandBlockWitherRenderer
     }
 
     @Override
-    public void render(CommandBlockWitherEntity wither,float yaw,float partial,PoseStack pose,
-            net.minecraft.client.renderer.MultiBufferSource buffers,int light) {
-        super.render(wither,yaw,partial,pose,buffers,light);
-        if(wither.isInvisible() || !wither.isAlive() || wither.getSize()<12250 || StormVisualConfig.orbitLimit()==0 || StormVisualConfig.DEBRIS.get()==0) return;
-        StormSky.Track track=StormSky.active(wither.getId());
-        if(track==null) return;
-        float weight=StormSky.smooth((wither.getSize()-12250f)/(CommandBlockWitherEntity.EVOLVE_SIZE-12250));
-        double distance=wither.getPosition(partial).distanceTo(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        track.matter.draw(buffers,track.matter.shift(pose.last().pose(),partial),track,
-                wither.level().getGameTime()+(double)partial,distance,weight*track.fx.debris.sample(partial),0,false);
-    }
-
-    @Override
     public boolean shouldRender(CommandBlockWitherEntity wither, net.minecraft.client.renderer.culling.Frustum frustum,
             double x, double y, double z) {
         return super.shouldRender(wither, frustum, x, y, z) || (wither.getSize() >= 6000 && StormBeam.visible(wither, frustum));

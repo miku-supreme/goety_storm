@@ -43,7 +43,18 @@ final class StormBeamSurface {
                 && (old.tick==tick || (tick-old.tick<2 && old.eye.distanceToSqr(eye)<.04
                 && old.axis.distanceToSqr(axis)*old.longest*old.longest*scale*scale<.16 && old.x.dot(x)>.9999))) return old;
         StormBeamSurface result=new StormBeamSurface(eye,axis,x,y,head.getPosition(partial),local,scale,reach,start,n,tick);
-        result.fill((u,v)->result.trace(head,u,v));
+        boolean stable=old!=null && old.tick<=tick && old.reach==reach && old.eye.distanceToSqr(eye)<.04
+                && old.axis.distanceToSqr(axis)*reach*reach<.16 && old.x.dot(x)>.9999;
+        result.fill((u,v)->{
+            Contact hit=result.trace(head,u,v);
+            if(stable && hit.point!=null && hit.face==null && hit.box==null && hit.depth==reach) {
+                Contact prior=old.cell((float)u,(float)v);
+                double edge=hit.point.subtract(eye).dot(axis);
+                if(prior.point!=null && prior.depth>=edge && prior.depth<reach)
+                    return new Contact(prior.depth,null,prior.point,null);
+            }
+            return hit;
+        });
         result.refine(head);
         result.sampledChunk=null; // 缓存不得通过区块反向持有客户端世界。
         CACHE.put(head,result);
@@ -88,9 +99,12 @@ final class StormBeamSurface {
         }
     }
     float depth(float u,float v) {
+        return (float)cell(u,v).depth/scale;
+    }
+    private Contact cell(float u,float v) {
         int i=Math.min(n-1,Math.max(0,(int)((u+1)*n*.5f)));
         int j=Math.min(n-1,Math.max(0,(int)((v+1)*n*.5f)));
-        return (float)cells[j*n+i].depth/scale;
+        return cells[j*n+i];
     }
     private Vec3 at(double u,double v,double d) {
         double w=StormBeamVolume.width(start,d);
@@ -111,8 +125,8 @@ final class StormBeamSurface {
             if(sampledChunk==null || sampledChunk.getPos().x!=cx || sampledChunk.getPos().z!=cz)
                 sampledChunk=level.getChunkSource().getChunkNow(cx,cz);
             if(sampledChunk==null) {
-                Vec3 edge=new AABB(pos).clip(a,b).orElse(a);
-                return new Contact(Math.max(0,edge.subtract(eye).dot(axis)),null,null,null);
+                // 未收到地形不是命中：只延伸可见光，不画虚假受光面，也不加载区块。
+                return new Contact(reach,null,Vec3.atCenterOf(pos),null);
             }
             var state=sampledChunk.getBlockState(pos);
             if(state.isAir()) return null;

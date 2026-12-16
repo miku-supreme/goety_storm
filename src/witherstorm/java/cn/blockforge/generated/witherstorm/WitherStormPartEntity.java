@@ -33,6 +33,14 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
             SynchedEntityData.defineId(WitherStormPartEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> OUTER_ARM =
             SynchedEntityData.defineId(WitherStormPartEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Long> VANISH=SynchedEntityData.defineId(WitherStormPartEntity.class,EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> VANISH_END=SynchedEntityData.defineId(WitherStormPartEntity.class,EntityDataSerializers.INT);
+    void beginFinale(long start,int end) {
+        entityData.set(VANISH,start);
+        entityData.set(VANISH_END,end);
+    }
+    int finaleEnd(){return entityData.get(VANISH_END);}
+    float finaleAge(float partial){return level().getGameTime()-entityData.get(VANISH)+partial;}
     void markOuterArm(){entityData.set(OUTER_ARM,true);}
 
     @Nullable
@@ -111,6 +119,8 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
         super.defineSynchedData();
         this.entityData.define(DATA_SPLIT, false);
         this.entityData.define(OUTER_ARM,false);
+        entityData.define(VANISH,0L);
+        entityData.define(VANISH_END,0);
     }
 
     @Override

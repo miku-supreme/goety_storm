@@ -147,15 +147,17 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return null;
+        return WitherStormSounds.WITHER_STORM_ROAR.get();
     }
 
     private static final byte ROAR_SOUND = -102;
 
     @Override
     public void playAmbientSound() {
-        if (!level().isClientSide && !isSilent() && !isInvisible() && hasLivingResident())
+        if (!level().isClientSide && !isSilent() && !isInvisible() && hasLivingResident()) {
+            openMouthCounter=30;
             level().broadcastEntityEvent(this,ROAR_SOUND);
+        }
     }
 
     @Override
@@ -188,6 +190,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             xRotO=beforePitch;
         }
         if (this.level().isClientSide) {
+            if(openMouthCounter>0) openMouthCounter--;
             if (this.getHealth() <= 0.0F) {
                 this.level().addParticle(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
                         this.getX() + (this.random.nextFloat() - 0.5F) * 9.0F,

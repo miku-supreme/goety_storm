@@ -26,8 +26,8 @@ public final class StormHorizon {
     private static final Map<ServerLevel, Set<LivingEntity>> ACTIVE = new WeakHashMap<>();
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "3",
-            "3"::equals, "3"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "4",
+            "4"::equals, "4"::equals);
     private static final String VISUAL_ID="goety_storm:visual_id";
     private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 

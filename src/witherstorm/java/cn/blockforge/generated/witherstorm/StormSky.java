@@ -129,7 +129,7 @@ public final class StormSky {
         float strongest=0, strongestSky=0, bestScore=0;
         Track next=null;
         Vec3 pos=mc.gameRenderer.getMainCamera().getPosition();
-        boolean core=TRACKS.values().stream().anyMatch(t->t.liveCore(ticks));
+        boolean core=hasCore();
         for (Iterator<Track> it=TRACKS.values().iterator();it.hasNext();) {
             Track t=it.next();
             boolean gone=t.missing || ticks-t.seen>=3*StormHorizon.INTERVAL;
@@ -138,7 +138,7 @@ public final class StormSky {
             t.lastLocalWeight=t.localWeight;
             var local=world.getEntity(t.view.id());
             boolean tracked=local!=null && local.isAlive();
-            if((!t.view.early() || t.view.size()>=12250) && StormVisualConfig.orbitLimit()>0 && StormVisualConfig.DEBRIS.get()!=0) {
+            if(!t.view.early() && StormVisualConfig.orbitLimit()>0 && StormVisualConfig.DEBRIS.get()!=0) {
                 t.terrain.tick(world,tracked?local.position():t.pos(0),StormDebris.radius(t.view.maxHealth(),t.view.split()),gone);
                 t.matter.tick(t,tracked?local.position():t.pos(0),gone,world.getGameTime());
             }
@@ -266,6 +266,11 @@ public final class StormSky {
         } finally {
             pose.popPose(); SKY.endBatch();
         }
+    }
+
+    static boolean hasCore(){
+        for(Track t:TRACKS.values()) if(t.liveCore(ticks)) return true;
+        return false;
     }
 
     static boolean drawnInSky(WitherStormEntity storm) {

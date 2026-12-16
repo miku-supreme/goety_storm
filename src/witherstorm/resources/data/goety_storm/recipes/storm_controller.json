@@ -1,0 +1,11 @@
+{
+  "type":"minecraft:crafting_shaped",
+  "pattern":["ONO","ACA","OAO"],
+  "key":{
+    "O":{"item":"minecraft:obsidian"},
+    "N":{"item":"minecraft:nether_star"},
+    "A":{"item":"minecraft:amethyst_block"},
+    "C":{"item":"minecraft:compass"}
+  },
+  "result":{"item":"goety_storm:storm_controller","count":1}
+}

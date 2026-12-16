@@ -53,6 +53,7 @@ public final class WitherStormMod {
                     new Item.Properties().rarity(Rarity.EPIC)));
 
     public static final RegistryObject<Item> STORM_CORE = ITEMS.register("storm_core", StormCoreItem::new);
+    public static final RegistryObject<Item> CONTROLLER = ITEMS.register("storm_controller", StormControllerItem::new);
 
     public static final RegistryObject<Item> WITHER_STORM_SPAWN_EGG = ITEMS.register(
             "wither_storm_spawn_egg", WitherStormSpawnEgg::new);
@@ -76,6 +77,7 @@ public final class WitherStormMod {
                         output.accept(WITHER_STORM_SPAWN_EGG.get());
                         output.accept(MUSIC_DISC_WITHER_STORM_THEME.get());
                         output.accept(STORM_CORE.get());
+                        output.accept(CONTROLLER.get());
                         output.accept(CARRIER.get());
                         output.accept(FAKE_COMMAND_BLOCK_ITEM.get());
                         ItemStack superWeaponBook = EnchantedBookItem.createForEnchantment(
@@ -87,6 +89,7 @@ public final class WitherStormMod {
 
     public WitherStormMod() {
         StormHorizon.register();
+        StormPanel.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, StormVisualConfig.SPEC,
                 "goety_storm/visuals.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, WitherStormConfig.SPEC,

@@ -56,7 +56,7 @@ public final class StormMinions {
     public static final int SKELETON_LIMIT_COMMAND_BLOCK_WITHER = 8;
 
     public static final int SKELETON_LIMIT_WITHER_STORM = 16;
-    private static final int SKELETON_LIMIT_SPLIT = 12;
+    static final int SKELETON_LIMIT_SPLIT = 12;
 
     private static final double SKELETON_COUNT_RANGE = 256.0D;
 
@@ -134,6 +134,7 @@ public final class StormMinions {
         boss.playSound(SoundEvents.WITHER_SHOOT, 2.0F, 0.7F);
     }
 
+    static int skeletonCount(ServerLevel level,LivingEntity boss){return ownedServants(level,boss).size();}
     private static List<WitherSkeletonServant> ownedServants(ServerLevel level, LivingEntity boss) {
         if (boss instanceof WitherStormEntity storm && storm.doesntContainACommandBlock()) {
             // 护卫可能远离留在战场的骷髅。每轮按直属召唤者统计本维度已加载个体，不按玩家合并。

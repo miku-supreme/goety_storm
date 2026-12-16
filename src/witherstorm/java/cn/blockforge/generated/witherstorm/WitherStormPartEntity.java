@@ -84,7 +84,8 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
                 || !canAttack(candidate) || isAlliedTo(candidate) || body.isAlliedTo(candidate)) return false;
         // 部件是原版 Monster 而非 IOwned，传部件会错误走野怪选玩家分支。
         if(this instanceof WitherStormHeadEntity head && !head.canFace(candidate)) return false;
-        return !automatic || MobUtil.isOwnedTargetable(body,candidate);
+        if(body.boarding(this)) return false;
+        return !automatic || (body.orders.enabled(5) && MobUtil.isOwnedTargetable(body,candidate));
     }
 
     @Override

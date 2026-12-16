@@ -24,10 +24,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class StormHorizon {
     static final int RANGE = 1536, INTERVAL = 10, LIMIT = 8;
     private static final Map<ServerLevel, Set<LivingEntity>> ACTIVE = new WeakHashMap<>();
+    static Set<LivingEntity> loaded(ServerLevel level){return ACTIVE.getOrDefault(level,Collections.emptySet());}
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "4",
-            "4"::equals, "4"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "5",
+            "5"::equals, "5"::equals);
     private static final String VISUAL_ID="goety_storm:visual_id";
     private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 

@@ -144,6 +144,12 @@ public final class WitherStormEvents {
         @SubscribeEvent
         public static void onCarrierCapture(PlayerInteractEvent.EntityInteract event) {
             Player player = event.getEntity();
+            if(event.getItemStack().is(WitherStormMod.CONTROLLER.get()) && event.getTarget() instanceof LivingEntity entity
+                    && (entity instanceof WitherStormEntity || entity instanceof CommandBlockWitherEntity || entity instanceof WitherStormPartEntity)) {
+                event.setCancellationResult(WitherStormMod.CONTROLLER.get().interactLivingEntity(event.getItemStack(),player,entity,event.getHand()));
+                event.setCanceled(true);
+                return;
+            }
             if (player.level().isClientSide || !(event.getTarget() instanceof LivingEntity target)) {
                 return;
             }
@@ -288,12 +294,16 @@ public final class WitherStormEvents {
         }
 
         private static boolean blockDestructionAllowed(Entity source) {
+            if(stormOwnerSource(source) instanceof CommandBlockWitherEntity c && !c.orders.enabled(4)) return false;
             if (!WitherStormConfig.blockDestructionAllowed()) {
                 return false;
             }
             WitherStormEntity storm = stormOf(source);
             return storm == null || storm.isGriefing();
         }
+
+        @Nullable
+        private static Entity stormOwnerSource(Entity source){return source instanceof WitherStormSkullEntity skull?skull.getOwner():source;}
 
         @Nullable
         private static WitherStormEntity stormOf(@Nullable Entity source) {

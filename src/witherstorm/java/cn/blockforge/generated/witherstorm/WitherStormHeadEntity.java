@@ -51,8 +51,11 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     private static final float TURN=2.0F;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> FINALE=
             net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
-    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(FINALE,false);}
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(FINALE,false);entityData.define(DOCKED,false);}
     boolean inFinale(){return entityData.get(FINALE);}
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DOCKED=
+            net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    boolean preparingRide(){return entityData.get(DOCKED);}
 
     @Override
     protected float tickHeadTurn(float yaw,float distance) {
@@ -226,6 +229,13 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 }
                 this.doHurtTarget(nearby);
             }
+            return;
+        }
+        entityData.set(DOCKED,getResidentWitherStorm().boarding(this) && getRider()==null);
+        if(preparingRide()) {
+            setTarget(null);prey=null;previousBeam=null;
+            LivingEntity owner=getStormOwner();
+            if(owner!=null) getLookControl().setLookAt(owner,TURN,TURN);
             return;
         }
         this.tickEntityCollision();
@@ -517,6 +527,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 && storm.getTrueOwner() == player) {
             if (!this.level().isClientSide) {
                 player.startRiding(this);
+                if(getRider()==player && storm.boarding(this)) storm.orders.endBoard();
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }

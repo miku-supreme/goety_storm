@@ -68,6 +68,8 @@ public class CommandBlockWitherEntity extends Summoned
         implements RangedAttackMob, StormJukeboxDance.Dancer, EntityDamageCapHolder {
 
     public static final int EVOLVE_SIZE = 12500;
+    final StormOrders orders=new StormOrders(this);
+    void clearSideTargets(){java.util.Arrays.fill(sideHeadTargetId,0);}
 
     private static final int[] FORM_THRESHOLDS = {1000, 3000, 5000, 5250, 6000, 12000, 12250};
 
@@ -180,6 +182,7 @@ public class CommandBlockWitherEntity extends Summoned
     }
 
     private void tickSummons() {
+        if(!orders.enabled(1)) return;
         if (this.getTrueOwner() == null || this.tickCount <= 0) {
             return;
         }
@@ -279,6 +282,14 @@ public class CommandBlockWitherEntity extends Summoned
     }
 
     @Override
+    public void targetSelectGoal(){
+        targetSelector.addGoal(1,new com.Polarice3.Goety.common.entities.ai.SummonTargetGoal(this){
+            @Override public boolean canUse(){return orders.enabled(5) && super.canUse();}
+            @Override public boolean canContinueToUse(){return orders.enabled(5) && super.canContinueToUse();}
+        });
+    }
+
+    @Override
     public void followGoal() {
     }
 
@@ -289,6 +300,7 @@ public class CommandBlockWitherEntity extends Summoned
 
     @Override
     public void travel(Vec3 input) {
+        if(!level().isClientSide && !isSpawning() && orders.steer()){move(MoverType.SELF,getDeltaMovement());return;}
         this.moveRelative(this.getFlyingSpeed(), input);
         this.move(MoverType.SELF, this.getDeltaMovement());
         Vec3 motion = this.getDeltaMovement();
@@ -324,12 +336,12 @@ public class CommandBlockWitherEntity extends Summoned
             this.xpReward = this.getSize();
             this.tickBossBar();
             this.tickSummons();
-            StormSoulGrowth.tickOwnerSoulGrowth(this, this.tickCount, this.hasHostileTarget());
+            if(orders.enabled(0)) StormSoulGrowth.tickOwnerSoulGrowth(this, this.tickCount, this.hasHostileTarget());
             if (this.isSpawning()) {
                 this.tickSpawnCharge();
             }
         }
-        if (!this.level().isClientSide && !this.isSpawning()) {
+        if (!this.level().isClientSide && !this.isSpawning() && !orders.manual()) {
             this.tickFlight();
         }
         this.tickBlockDevouring();
@@ -548,7 +560,7 @@ public class CommandBlockWitherEntity extends Summoned
         if (this.level().isClientSide || !this.isAlive() || this.isNoAi()) {
             return;
         }
-        if (!WitherStormConfig.blockDestructionAllowed()
+        if (!orders.enabled(4) || !WitherStormConfig.blockDestructionAllowed()
                 || !this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
             return;
         }
@@ -605,11 +617,13 @@ public class CommandBlockWitherEntity extends Summoned
 
         for (ItemEntity item : this.level().getEntitiesOfClass(ItemEntity.class,
                 this.getBoundingBox().inflate(256.0D))) {
+            if(!StormDiet.accepts(this,item.getItem())) continue;
             Vec3 pull = this.pullVector(item, 1.5D, 0.6D);
             item.setDeltaMovement(item.getDeltaMovement().add(pull));
         }
         for (ItemEntity item : this.level().getEntitiesOfClass(ItemEntity.class,
                 this.getBoundingBox().inflate(4.0D))) {
+            if(!StormDiet.accepts(this,item.getItem())) continue;
             int count = item.getItem().getCount();
             item.discard();
             this.grow(this.getSize() + 1 + count);
@@ -756,6 +770,7 @@ public class CommandBlockWitherEntity extends Summoned
             storm.setTrueOwner(owner);
         }
         storm.grow(WitherStormEntity.MIN_SIZE);
+        storm.orders.inherit(orders);
         if(!this.level().addFreshEntity(storm)) return false;
         storm.awardFullGrowthAdvancement();
         StormHorizon.transition(this,storm,false,false);
@@ -807,7 +822,7 @@ public class CommandBlockWitherEntity extends Summoned
         if (this.blockBreakCounter > 0) {
             this.blockBreakCounter--;
             if (this.blockBreakCounter == 0
-                    && WitherStormConfig.blockDestructionAllowed()
+                    && orders.enabled(4) && WitherStormConfig.blockDestructionAllowed()
                     && this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
                 boolean broke = false;
                 int baseX = Mth.floor(this.getX());
@@ -919,6 +934,7 @@ public class CommandBlockWitherEntity extends Summoned
     }
 
     private boolean isSideHeadCandidate(@Nullable LivingEntity candidate, @Nullable LivingEntity mainTarget) {
+        if(!orders.enabled(5) && candidate!=mainTarget) return false;
         if (candidate == null || candidate == this || !candidate.isAlive()
                 || candidate.isSpectator() || this.isAlliedTo(candidate)) {
             return false;

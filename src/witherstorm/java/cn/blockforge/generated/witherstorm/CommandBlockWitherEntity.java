@@ -548,8 +548,10 @@ public class CommandBlockWitherEntity extends Summoned
         if (this.level().isClientSide || !this.isAlive() || this.isNoAi()) {
             return;
         }
-        boolean griefing = WitherStormConfig.blockDestructionAllowed()
-                && this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        if (!WitherStormConfig.blockDestructionAllowed()
+                || !this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            return;
+        }
         int attempts = Math.min(1500, 1 + this.getSize());
         for (int i = 0; i < attempts; i++) {
             if (this.random.nextInt(50) != 0) {
@@ -571,12 +573,10 @@ public class CommandBlockWitherEntity extends Summoned
             }
             this.grow(this.getSize() + 3);
             this.heal(3.0F);
-            if (griefing) {
-                if (!state.getFluidState().isEmpty()) {
-                    this.level().removeBlock(pos, false);
-                } else {
-                    FallingBlockEntity.fall(this.level(), pos, state);
-                }
+            if (!state.getFluidState().isEmpty()) {
+                this.level().removeBlock(pos, false);
+            } else {
+                FallingBlockEntity.fall(this.level(), pos, state);
             }
         }
     }

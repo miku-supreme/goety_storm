@@ -151,16 +151,42 @@ final class StormPanelScreen extends Screen {
         for(int i=1;i<=4;i++)toggle(g,78+(i-1)*53,51,50,i);
         ghost(g,0,72);ghost(g,1,92);
         line(g,114,tr(slot<0?"register":"place"));
+        grid(g,129,3,0xff695378);
+        grid(g,187,1,0xff695378);
         for(int i=0;i<36;i++){
             int j=(i+9)%36,x=99+18*(i%9),y=129+18*(i/9)+(i>=27?4:0);ItemStack stack=minecraft.player.getInventory().getItem(j);
             icon(g,x,y,stack,j==slot);hits.add(new Hit(x,y,17,17,k->slot=k==0&&!stack.isEmpty()?j:-1));
         }
     }
+    private void grid(GuiGraphics g,int y,int rows,int rim){
+        int x=99, bottom=y+18*rows-2, right=x+9*18-2;
+        g.fill(x-2,y-2,right+2,bottom+2,rim);
+        g.fill(x-1,y-1,right+1,bottom+1,0xff100d19);
+        g.fill(x,y,right,bottom,0xff42394f);
+        g.fill(right,y,right+1,bottom+1,0xff897798);
+        g.fill(x,bottom,right,bottom+1,0xff897798);
+        for(int col=x+16;col<right;col+=18){
+            g.fill(col,y,col+1,bottom,0xff776786);
+            g.fill(col+1,y,col+2,bottom,0xff211a2e);
+        }
+        for(int line=y+16;line<bottom;line+=18){
+            g.fill(x,line,right,line+1,0xff776786);
+            g.fill(x,line+1,right,line+2,0xff211a2e);
+        }
+    }
     private void icon(GuiGraphics g,int x,int y,ItemStack s,boolean selected){
-        g.fill(x-1,y-1,x+17,y+17,selected?0xfff7d383:over(x,y,17,17)?0xffc795ff:0xff5d4879);g.fill(x,y,x+16,y+16,0xff261e36);
-        if(!s.isEmpty()){g.renderItem(s,x,y);if(over(x,y,17,17))hover=s;}
+        if(selected){g.fill(x-1,y-1,x+17,y+17,0xfff7d383);g.fill(x,y,x+16,y+16,0xff42394f);}
+        if(!s.isEmpty()){
+            g.renderItem(s,x,y);
+            if(y>=129) g.renderItemDecorations(font,s,x,y);
+        }
+        if(over(x,y,17,17)){
+            g.fill(x,y,x+16,y+16,300,0x66ffffff);
+            if(!s.isEmpty())hover=s;
+        }
     }
     private void ghost(GuiGraphics g,int type,int y){
+        grid(g,y,1,type==0?0xff569781:0xffa45571);
         List<String> ids=diet.getCompound(type==0?StormDiet.ALLOW:StormDiet.DENY).getAllKeys().stream().sorted().toList();
         int last=ids.size()/9;int page=Math.max(0,Math.min(last,type==0?allowPage:denyPage));
         if(type==0)allowPage=page;else denyPage=page;

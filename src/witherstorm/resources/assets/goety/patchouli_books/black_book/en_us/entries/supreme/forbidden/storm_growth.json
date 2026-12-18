@@ -1,0 +1,13 @@
+{
+  "name": "Raising the Storm",
+  "icon": "goety_storm:storm_controller",
+  "category": "goety:supreme/forbidden",
+  "read_by_default": true,
+  "pages": [
+    {"type":"patchouli:text","title":"Raising the Storm","text":"In creating a Command Block Wither, you learn that it feeds on more than loose items and blocks. It draws Soul Energy from master and foe alike.$(br2)It draws very little from you, but can turn a share of its enemies' Soul Energy into growth. A creature brimming with Soul Energy comes to mind..."},
+    {"type":"patchouli:text","text":"It grows and grows and grows, never once touching the ground.$(br2)Guard it well in its infancy. A single magical blow could put an early end to this terrible creation."},
+    {"type":"patchouli:spotlight","item":"goety_storm:storm_controller","text":"The larger it grows, the more urgently you need a way to control it.$(br2)After some experimentation, you devise a portable controller. Through this link, you can direct some of the Storm's actions from afar."},
+    {"type":"patchouli:text","text":"As it grows, it learns to summon servants much as its master does.$(br2)The larger it grows, the more formidable its summons become."},
+    {"type":"patchouli:text","text":"A natural disaster... or one of your own making? It has reached its final form. Now it is an undead scourge in every sense of the word."}
+  ]
+}

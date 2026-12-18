@@ -1,0 +1,13 @@
+{
+  "name": "风暴养成",
+  "icon": "goety_storm:storm_controller",
+  "category": "goety:supreme/forbidden",
+  "read_by_default": true,
+  "pages": [
+    {"type":"patchouli:text","title":"风暴养成","text":"在你尝试创造出命令方块凋灵时，你发现这种天灾造物不仅会尝试吸收掉落物或者方块升级，也会尝试吸收主人或者敌人的灵魂能量长大。$(br2)吸收主人的灵魂能量效率十分缓慢，但是它能够将敌人的灵魂能量的一部分转为自己的成长值，于是你想到了一个充满灵魂能量的生物。。。"},
+    {"type":"patchouli:text","text":"它源源不断的成长，成长，成长，并且从来没有落地的迹象。$(br2)还在成长阶段的它需要小心保护，任意魔法伤害都可能提前湮灭这只可怕的造物于摇篮之中。"},
+    {"type":"patchouli:spotlight","item":"goety_storm:storm_controller","text":"随着它的长大，控制也愈发成为一个迫在眉睫的问题。$(br2)经过一番尝试后，你创造出了统御仪这一便携连接它的物品，并且能通过这一物品遥控风暴的部分行为。"},
+    {"type":"patchouli:text","text":"它在成长，也在学着使用主人类似的召唤能力进行召唤。$(br2)随着它的增长，召唤物的质量也在提高。"},
+    {"type":"patchouli:text","text":"天灾.....人祸.....它已经成长为了完全体，现在的它，是彻头彻尾的亡灵天灾。"}
+  ]
+}

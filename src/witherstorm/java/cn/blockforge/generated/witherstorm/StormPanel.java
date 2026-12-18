@@ -124,6 +124,7 @@ final class StormPanel {
             int kind=w==null?0:o.split()?2:1;
             row.putUUID("uuid",mob.getUUID());row.putInt("id",mob.getId());row.putInt("kind",kind);
             row.putString("name",mob.getName().getString());row.putFloat("hp",mob.getHealth());row.putFloat("max",mob.getMaxHealth());
+            row.putInt("evolve",WitherStormConfig.EVOLVE.get());
             row.putInt("size",w==null?((CommandBlockWitherEntity)mob).getSize():w.getSize());
             row.putInt("phase",w==null?((CommandBlockWitherEntity)mob).getFormStage():w.getPhase());
             row.putInt("mode",o.mode());row.putBoolean("busy",mob.getTarget()!=null);

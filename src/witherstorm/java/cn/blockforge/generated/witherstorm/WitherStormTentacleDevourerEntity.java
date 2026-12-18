@@ -80,6 +80,6 @@ public class WitherStormTentacleDevourerEntity extends StormStrikingTentacle {
         }
         victim.invulnerableTime = 0;
         victim.hurt(victim.damageSources().mobAttack(this),
-                victim.getMaxHealth() * MAX_HEALTH_DAMAGE_FRACTION);
+                victim.getMaxHealth() * WitherStormConfig.MAW_RATIO.get().floatValue());
     }
 }

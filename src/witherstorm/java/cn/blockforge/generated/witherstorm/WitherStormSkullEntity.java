@@ -197,8 +197,11 @@ public class WitherStormSkullEntity extends AbstractHurtingProjectile {
 
     @Override
     protected ParticleOptions getTrailParticle() {
-        return this.random.nextInt(2) == 0 ? ParticleTypes.LAVA : ParticleTypes.LARGE_SMOKE;
+        return BLACK_DUST;
     }
+
+    private static final ParticleOptions BLACK_DUST = new net.minecraft.core.particles.DustParticleOptions(
+            new org.joml.Vector3f(0,0,0),1.0F);
 
     @Override
     public boolean isPickable() {
@@ -299,39 +302,13 @@ public class WitherStormSkullEntity extends AbstractHurtingProjectile {
                         net.minecraft.world.level.GameRules.RULE_MOBGRIEFING);
         this.level().explode(this, this.getX(), this.getY(), this.getZ(), radius,
                 griefing ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
-        if (this.getOwner() instanceof CommandBlockWitherEntity) {
-            spawnScaledExplosionParticles(radius);
-        }
-    }
-
-    private static final float EXPLOSION_PARTICLES_PER_POWER = 4.0F;
-
-    private static final double EXPLOSION_PARTICLE_SPREAD_PER_POWER = 0.55D;
-
-    private static final float BIG_EXPLOSION_EMITTER_RADIUS = 2.0F;
-
-    private void spawnScaledExplosionParticles(float power) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        int extra = Math.max(1, Math.round(EXPLOSION_PARTICLES_PER_POWER * power)) - 1;
-        if (extra <= 0) {
-            return;
-        }
-        double spread = EXPLOSION_PARTICLE_SPREAD_PER_POWER * power;
-        serverLevel.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY(), this.getZ(),
-                extra, spread, spread, spread, 0.0D);
-        if (power >= BIG_EXPLOSION_EMITTER_RADIUS) {
-            serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
-                    this.getX(), this.getY(), this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        }
     }
 
     private void applyMaxHealthDamage(Mob shooter, LivingEntity victim, Entity owner) {
         float fraction = owner instanceof WitherStormHeadEntity
-                ? WITHER_STORM_SKULL_MAX_HEALTH_FRACTION
+                ? WitherStormConfig.STORM_SKULL.get().floatValue()
                 : (owner instanceof CommandBlockWitherEntity
-                        ? COMMAND_BLOCK_WITHER_SKULL_MAX_HEALTH_FRACTION : 0.0F);
+                        ? WitherStormConfig.COMMAND_SKULL.get().floatValue() : 0.0F);
         if (fraction <= 0.0F || !victim.isAlive()) {
             return;
         }

@@ -491,17 +491,13 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             return;
         }
         LivingEntity owner = storm.getTrueOwner();
-        if (owner instanceof Player player) {
+        if (WitherStormConfig.ANNOUNCE.get() && owner instanceof Player player) {
             player.sendSystemMessage(Component.translatable("message.goety_storm.eaten",
                     victim.getDisplayName(), storm.getName()));
         }
         if (victim.getBbHeight() >= 5.0F || StormBeamDamage.isBoss(victim)) {
             this.playSound(WitherStormSounds.CRUSH_FLESH_HEAVY.get(), 10.0F, 1.0F);
         }
-        float maxHealth = victim.getMaxHealth();
-        int gain = 1 + (int) maxHealth
-                + (int) (victim.getBbHeight() * victim.getBbHeight())
-                + (int) (victim.getBbWidth() * victim.getBbWidth());
         if (StormBeamDamage.isBoss(victim)) {
             victim.setHealth(0.0F);
             victim.push(0.0D, 1.0D, 0.0D);
@@ -512,8 +508,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         } else {
             victim.discard();
         }
-        storm.grow(storm.getSize() + gain);
-        storm.heal(gain);
+        StormSoulGrowth.consumeMob(storm,victim);
         this.openMouthCounter = 2;
     }
 

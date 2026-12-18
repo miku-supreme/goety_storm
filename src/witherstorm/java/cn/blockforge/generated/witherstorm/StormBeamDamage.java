@@ -41,7 +41,7 @@ final class StormBeamDamage {
             return false;
         }
         data.putLong(KEY_LAST, now);
-        float damage = BASE_DAMAGE + entity.getMaxHealth() * MAX_HEALTH_FRACTION;
+        float damage = WitherStormConfig.BEAM_BASE.get().floatValue() + entity.getMaxHealth() * WitherStormConfig.BEAM_RATIO.get().floatValue();
         entity.invulnerableTime = 0;
         boolean applied = entity.hurt(entity.damageSources().wither(), damage);
         if (!applied) {

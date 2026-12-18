@@ -15,6 +15,23 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = WitherStormMod.MOD_ID)
 public final class StormMinionEvents {
+    // 属性注册早于公共配置加载；加入世界时只处理原始值或上次由我们设定的值。
+    @SubscribeEvent
+    public static void configuredAttack(net.minecraftforge.event.entity.EntityJoinLevelEvent event){
+        if(event.getLevel().isClientSide() || !(event.getEntity() instanceof LivingEntity mob))return;
+        double base,desired;
+        if(mob instanceof CommandBlockWitherEntity){base=22.5;desired=WitherStormConfig.COMMAND_ATTACK.get();}
+        else if(mob instanceof WitherStormEntity){base=100;desired=WitherStormConfig.STORM_ATTACK.get();}
+        else if(mob instanceof WitherStormHeadEntity){base=50;desired=WitherStormConfig.HEAD_ATTACK.get();}
+        else if(mob instanceof WitherStormTentacleDevourerEntity){base=150;desired=WitherStormConfig.MAW_ATTACK.get();}
+        else if(mob instanceof WitherStormTentacleEntity){base=75;desired=WitherStormConfig.ARM_ATTACK.get();}
+        else return;
+        var attr=mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        if(attr==null)return;
+        var data=mob.getPersistentData();String key="goety_storm:configured_attack";
+        if(attr.getBaseValue()!=base && (!data.contains(key) || data.getDouble(key)!=attr.getBaseValue()))return;
+        attr.setBaseValue(desired);data.putDouble(key,desired);
+    }
 
     private StormMinionEvents() {
     }

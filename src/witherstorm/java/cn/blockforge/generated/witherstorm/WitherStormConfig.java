@@ -3,33 +3,140 @@ package cn.blockforge.generated.witherstorm;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class WitherStormConfig {
-
+    private WitherStormConfig() {}
     public static final ForgeConfigSpec SPEC;
-    public static ForgeConfigSpec.BooleanValue BLOCK_DESTRUCTION_ENABLED;
-    public static ForgeConfigSpec.IntValue WITHER_BOSS_SHARED_LIMIT;
-
+    public static final ForgeConfigSpec.BooleanValue BLOCK_DESTRUCTION_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue ANNOUNCE;
+    public static final ForgeConfigSpec.IntValue WITHER_BOSS_SHARED_LIMIT;
+    public static final ForgeConfigSpec.DoubleValue COMMAND_ATTACK;
+    public static final ForgeConfigSpec.DoubleValue COMMAND_SKULL;
+    public static final ForgeConfigSpec.DoubleValue SIDE_SKULL;
+    public static final ForgeConfigSpec.DoubleValue COMMAND_CRUSH;
+    public static final ForgeConfigSpec.DoubleValue STORM_ATTACK;
+    public static final ForgeConfigSpec.DoubleValue HEAD_ATTACK;
+    public static final ForgeConfigSpec.DoubleValue STORM_SKULL;
+    public static final ForgeConfigSpec.DoubleValue STORM_CRUSH;
+    public static final ForgeConfigSpec.DoubleValue BEAM_BASE;
+    public static final ForgeConfigSpec.DoubleValue BEAM_RATIO;
+    public static final ForgeConfigSpec.DoubleValue ARM_ATTACK;
+    public static final ForgeConfigSpec.DoubleValue ARM_RATIO;
+    public static final ForgeConfigSpec.DoubleValue MAW_ATTACK;
+    public static final ForgeConfigSpec.DoubleValue MAW_RATIO;
+    public static final ForgeConfigSpec.DoubleValue TOTAL;
+    public static final ForgeConfigSpec.IntValue BLOCK;
+    public static final ForgeConfigSpec.IntValue STACK;
+    public static final ForgeConfigSpec.IntValue ITEM;
+    public static final ForgeConfigSpec.IntValue ARROW;
+    public static final ForgeConfigSpec.DoubleValue ENTITY;
+    public static final ForgeConfigSpec.DoubleValue SOUL;
+    public static final ForgeConfigSpec.IntValue BASE;
+    public static final ForgeConfigSpec.DoubleValue HEALTH;
+    public static final ForgeConfigSpec.DoubleValue HEIGHT;
+    public static final ForgeConfigSpec.DoubleValue WIDTH;
+    public static final ForgeConfigSpec.IntValue EVOLVE;
+    public static final ForgeConfigSpec.BooleanValue OWNER_ENABLED;
+    public static final ForgeConfigSpec.IntValue IDLE_INTERVAL;
+    public static final ForgeConfigSpec.IntValue IDLE_COST;
+    public static final ForgeConfigSpec.IntValue BUSY_INTERVAL;
+    public static final ForgeConfigSpec.IntValue BUSY_COST;
+    public static final ForgeConfigSpec.IntValue OWNER_RATE;
+    public static final ForgeConfigSpec.BooleanValue ENEMY_ENABLED;
+    public static final ForgeConfigSpec.IntValue ENEMY_RATE;
+    public static final ForgeConfigSpec.IntValue KILL_CAP;
+    public static final ForgeConfigSpec.DoubleValue KILL_HEAL;
+    public static final ForgeConfigSpec.DoubleValue COMMAND_BLOCK_HEAL;
+    public static final ForgeConfigSpec.DoubleValue BLOCK_HEAL;
+    public static final ForgeConfigSpec.DoubleValue STACK_HEAL;
+    public static final ForgeConfigSpec.DoubleValue ITEM_HEAL;
+    public static final ForgeConfigSpec.DoubleValue ARROW_HEAL;
+    public static final ForgeConfigSpec.DoubleValue ENTITY_HEAL;
+    public static final ForgeConfigSpec.DoubleValue THRESHOLD;
+    public static final ForgeConfigSpec.DoubleValue COMMAND_CAP;
+    public static final ForgeConfigSpec.DoubleValue STORM_CAP;
+    public static final ForgeConfigSpec.BooleanValue DANCE;
+    public static final ForgeConfigSpec.BooleanValue COMMAND_DANCE;
+    public static final ForgeConfigSpec.BooleanValue NOTES;
+    public static final ForgeConfigSpec.IntValue SEARCH;
+    public static final ForgeConfigSpec.IntValue DISTANCE;
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
-        builder.comment("凋灵风暴（goety_storm）配置；修改后重启游戏生效。").push("wither_storm");
-        BLOCK_DESTRUCTION_ENABLED = builder.comment(
-                "是否允许凋灵风暴破坏方块（地形破坏、下落方块转化、头颅爆炸拆块、",
-                "死亡演出爆炸、命令方块凋灵拆块等全部走这一个总开关）。",
-                "默认关闭：风暴照常移动、索敌与造成伤害，但一块方块都不会被破坏；",
-                "开启后仍受游戏规则 mobGriefing 与主人用风暴核心切换的单体开关约束。")
-                .define("block_destruction_enabled", false);
-        WITHER_BOSS_SHARED_LIMIT = builder.comment(
-                "同一主人可同时存在的「凋灵风暴 + 命令方块凋灵」合计上限，默认 1。",
-                "命令方块凋灵长大蜕变成凋灵风暴属同一只转移归属，不额外占名额；",
-                "用风暴核心投放的野生凋灵风暴不归玩家所有，不受本上限约束。")
-                .defineInRange("wither_boss_shared_limit", 1, 1, 8);
-        builder.pop();
-        SPEC = builder.build();
+        var b=new ForgeConfigSpec.Builder();
+        b.comment("凋灵风暴；修改后重启。比例 0.05 表示 5%，20 刻为 1 秒。","Wither Storm. Restart after editing. 0.05 means 5%; 20 ticks = 1 second.").push("wither_storm");
+        BLOCK_DESTRUCTION_ENABLED=b.comment("允许地形破坏，仍受 mobGriefing 和单体开关约束。关闭不影响攻击。","Allow terrain damage, subject to mobGriefing and individual settings. Does not disable combat.","默认值 | Default: false").define("block_destruction_enabled",false);
+        ANNOUNCE=b.comment("向主人发送吞噬消息，关闭不影响成长或回血。","Notify the owner when a head devours an entity. Does not affect growth or healing.","默认值 | Default: true").define("devour_message_enabled",true);
+        WITHER_BOSS_SHARED_LIMIT=b.comment("每位主人两种形态的合计上限。进化不额外占位，野生风暴不计。","Combined limit per owner. Evolution uses the same slot; wild storms do not count.","默认值 | Default: 1").defineInRange("wither_boss_shared_limit",1,1,8);
+        b.comment("命令方块凋灵伤害","Command Block Wither damage").push("command_block_wither_damage");
+        COMMAND_ATTACK=b.comment("基础攻击力，单位为生命点。","Base attack damage in health points.","默认值 | Default: 22.5").defineInRange("attack_damage",22.5,0.0,Float.MAX_VALUE);
+        COMMAND_SKULL=b.comment("主首附加伤害占目标最大生命比例。","Main skull bonus as a fraction of target maximum health.","默认值 | Default: 0.09").defineInRange("skull_max_health_fraction",0.09,0.0,Float.MAX_VALUE);
+        SIDE_SKULL=b.comment("副首附加伤害占目标最大生命比例。","Side skull bonus as a fraction of target maximum health.","默认值 | Default: 0.03").defineInRange("side_skull_max_health_fraction",0.03,0.0,Float.MAX_VALUE);
+        COMMAND_CRUSH=b.comment("吸附挤压伤害，单位为生命点。","Crushing damage in health points.","默认值 | Default: 1.0").defineInRange("suffocation_damage",1.0,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("风暴与牵引光束伤害","Storm and tractor beam damage").push("storm_damage");
+        STORM_ATTACK=b.comment("风暴本体基础攻击力。","Base damage of the storm body.","默认值 | Default: 100.0").defineInRange("attack_damage",100.0,0.0,Float.MAX_VALUE);
+        HEAD_ATTACK=b.comment("独立头颅基础攻击力，也用于巨型头骨。","Base attack of detached heads, also used for giant skull hits.","默认值 | Default: 50.0").defineInRange("head_attack_damage",50.0,0.0,Float.MAX_VALUE);
+        STORM_SKULL=b.comment("巨型头骨附加伤害占目标最大生命比例。","Giant skull bonus as a fraction of target maximum health.","默认值 | Default: 0.1").defineInRange("skull_max_health_fraction",0.1,0.0,Float.MAX_VALUE);
+        STORM_CRUSH=b.comment("吸附挤压伤害，单位为生命点。","Crushing damage in health points.","默认值 | Default: 5.0").defineInRange("suffocation_damage",5.0,0.0,Float.MAX_VALUE);
+        BEAM_BASE=b.comment("两形态对不可牵引目标的光束基础伤害。","Base beam damage against unpullable targets in both forms.","默认值 | Default: 20.0").defineInRange("beam_base_damage",20.0,0.0,Float.MAX_VALUE);
+        BEAM_RATIO=b.comment("光束伤害 = 基础值 + 目标最大生命 × 此比例。","Beam damage = base + target maximum health times this fraction.","默认值 | Default: 0.05").defineInRange("beam_max_health_fraction",0.05,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("触手攻击","Tentacle attacks").push("tentacle_damage");
+        ARM_ATTACK=b.comment("普通触手基础攻击力。","Base attack damage of a regular tentacle.","默认值 | Default: 75.0").defineInRange("tentacle_attack_damage",75.0,0.0,Float.MAX_VALUE);
+        ARM_RATIO=b.comment("普通触手额外最大生命伤害比例。","Regular tentacle bonus fraction of target maximum health.","默认值 | Default: 0.075").defineInRange("tentacle_max_health_fraction",0.075,0.0,Float.MAX_VALUE);
+        MAW_ATTACK=b.comment("吞噬触手基础攻击力。","Base attack damage of a devourer tentacle.","默认值 | Default: 150.0").defineInRange("devourer_attack_damage",150.0,0.0,Float.MAX_VALUE);
+        MAW_RATIO=b.comment("吞噬触手额外最大生命伤害比例。","Devourer bonus fraction of target maximum health.","默认值 | Default: 0.15").defineInRange("devourer_max_health_fraction",0.15,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("自然成长，不影响指令和读档。倍率为 0 时停止对应成长。","Natural growth only, excluding commands and loading. A zero multiplier disables the corresponding gain.").push("growth");
+        TOTAL=b.comment("所有来源总倍率，累积不足一点的余数。","Global multiplier. Fractional gains carry over.","默认值 | Default: 1.0").defineInRange("growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        BLOCK=b.comment("每个吸收方块的成长点数。","Growth points per absorbed block.","默认值 | Default: 3").defineInRange("block_growth",3,0,Integer.MAX_VALUE);
+        STACK=b.comment("每组掉落物的固定成长。","Flat growth per item stack.","默认值 | Default: 1").defineInRange("item_stack_base_growth",1,0,Integer.MAX_VALUE);
+        ITEM=b.comment("每件物品额外成长。","Additional growth per item.","默认值 | Default: 1").defineInRange("item_growth_per_item",1,0,Integer.MAX_VALUE);
+        ARROW=b.comment("完全体每支箭的成长。","Growth per arrow consumed by the full storm.","默认值 | Default: 1").defineInRange("arrow_growth",1,0,Integer.MAX_VALUE);
+        ENTITY=b.comment("吞噬生物成长倍率。","Multiplier for growth from devoured entities.","默认值 | Default: 1.0").defineInRange("entity_growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        SOUL=b.comment("主人和敌人的灵魂成长倍率。","Multiplier for growth from owner and enemy souls.","默认值 | Default: 1.0").defineInRange("soul_growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("吞噬生物的成长计算","Growth from devoured entities").push("devour_growth");
+        BASE=b.comment("每个目标的固定成长。","Flat growth per victim.","默认值 | Default: 1").defineInRange("base_growth",1,0,Integer.MAX_VALUE);
+        HEALTH=b.comment("完全体额外成长 = 目标最大生命整数部分 × 此倍率。","Full storm only: whole target maximum health points times this multiplier.","默认值 | Default: 1.0").defineInRange("health_growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        HEIGHT=b.comment("目标高度平方取整后的成长倍率。","Multiplier applied after truncating squared target height.","默认值 | Default: 1.0").defineInRange("height_growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        WIDTH=b.comment("目标宽度平方取整后的成长倍率。","Multiplier applied after truncating squared target width.","默认值 | Default: 1.0").defineInRange("width_growth_multiplier",1.0,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("形态蜕变","Evolution").push("evolution");
+        EVOLVE=b.comment("进化所需成长值；进化后的风暴仍以原始基础体型生成。","Growth needed to evolve. The resulting storm retains its original starting size.","默认值 | Default: 12500").defineInRange("evolve_size",12500,300,Integer.MAX_VALUE);
+        b.pop();
+        b.comment("主人灵魂供养","Owner Soul Energy").push("owner_soul");
+        OWNER_ENABLED=b.comment("允许扣除主人灵魂供养，关闭后保留余额。","Consume owner souls for growth. Disabling preserves the remainder.","默认值 | Default: true").define("enabled",true);
+        IDLE_INTERVAL=b.comment("空闲扣除间隔，单位为刻。","Idle consumption interval in ticks.","默认值 | Default: 20").defineInRange("idle_interval",20,1,Integer.MAX_VALUE);
+        IDLE_COST=b.comment("每次空闲消耗，0 停用。","Energy per idle interval; 0 disables it.","默认值 | Default: 2").defineInRange("idle_cost",2,0,Integer.MAX_VALUE);
+        BUSY_INTERVAL=b.comment("战斗扣除间隔，单位为刻。","Combat consumption interval in ticks.","默认值 | Default: 40").defineInRange("combat_interval",40,1,Integer.MAX_VALUE);
+        BUSY_COST=b.comment("每次战斗消耗，0 停用。","Energy per combat interval; 0 disables it.","默认值 | Default: 1").defineInRange("combat_cost",1,0,Integer.MAX_VALUE);
+        OWNER_RATE=b.comment("每点基础成长消耗的主人灵魂能量。","Owner Soul Energy per base growth point.","默认值 | Default: 10").defineInRange("soul_per_growth",10,1,Integer.MAX_VALUE);
+        b.pop();
+        b.comment("敌人灵魂转化","Enemy Soul Energy").push("enemy_soul");
+        ENEMY_ENABLED=b.comment("击杀和仆从灵魂结算能否提供成长。","Allow growth from kills and minion soul settlements.","默认值 | Default: true").define("enabled",true);
+        ENEMY_RATE=b.comment("每点基础成长所需敌人灵魂能量。","Enemy Soul Energy per base growth point.","默认值 | Default: 10").defineInRange("soul_per_growth",10,1,Integer.MAX_VALUE);
+        KILL_CAP=b.comment("每次结算的基础成长上限，在倍率之前应用。","Maximum base growth per settlement before multipliers.","默认值 | Default: 100").defineInRange("max_growth_per_kill",100,0,Integer.MAX_VALUE);
+        KILL_HEAL=b.comment("直接击杀回血 = 基础灵魂成长 × 此倍率。","Direct kill healing = base soul growth times this multiplier.","默认值 | Default: 1.0").defineInRange("heal_multiplier",1.0,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("吞噬回血，单位为生命点，独立于成长倍率。","Healing in health points, independent of growth multipliers.").push("healing");
+        COMMAND_BLOCK_HEAL=b.comment("命令方块凋灵吸收方块回复量。","Command Block Wither healing per block.","默认值 | Default: 3.0").defineInRange("command_block_heal",3.0,0.0,Float.MAX_VALUE);
+        BLOCK_HEAL=b.comment("完全体吸收方块回复量。","Full storm healing per block.","默认值 | Default: 2.0").defineInRange("block_heal",2.0,0.0,Float.MAX_VALUE);
+        STACK_HEAL=b.comment("每组物品固定回复量。","Flat healing per stack.","默认值 | Default: 1.0").defineInRange("item_stack_base_heal",1.0,0.0,Float.MAX_VALUE);
+        ITEM_HEAL=b.comment("每件物品额外回复量。","Additional healing per item.","默认值 | Default: 1.0").defineInRange("item_heal_per_item",1.0,0.0,Float.MAX_VALUE);
+        ARROW_HEAL=b.comment("每支箭回复量。","Healing per arrow.","默认值 | Default: 1.0").defineInRange("arrow_heal",1.0,0.0,Float.MAX_VALUE);
+        ENTITY_HEAL=b.comment("原始吞噬生物回血量的倍率。","Multiplier for original devour healing.","默认值 | Default: 1.0").defineInRange("entity_heal_multiplier",1.0,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("单次受伤上限","Single-hit damage caps").push("defense");
+        THRESHOLD=b.comment("命令方块凋灵当前生命高于此值时启用上限。","Enable the command form cap above this current health.","默认值 | Default: 5250.0").defineInRange("command_damage_cap_threshold",5250.0,0.0,Float.MAX_VALUE);
+        COMMAND_CAP=b.comment("命令方块凋灵单次受伤上限占最大生命比例。","Command form damage cap as a fraction of maximum health.","默认值 | Default: 0.1").defineInRange("command_damage_cap_fraction",0.1,0.0,Float.MAX_VALUE);
+        STORM_CAP=b.comment("风暴本体单次受伤上限占最大生命比例。","Storm body damage cap as a fraction of maximum health.","默认值 | Default: 0.1").defineInRange("storm_damage_cap_fraction",0.1,0.0,Float.MAX_VALUE);
+        b.pop();
+        b.comment("唱片机舞蹈","Jukebox dance").push("jukebox_dance");
+        DANCE=b.comment("允许空闲风暴及部件随播放中的唱片起舞。","Let idle storms and parts dance while a record plays.","默认值 | Default: true").define("enabled",true);
+        COMMAND_DANCE=b.comment("允许命令方块凋灵跳舞。","Allow the Command Block Wither to dance.","默认值 | Default: true").define("command_block_wither_enabled",true);
+        NOTES=b.comment("跳舞时显示音符。","Show note particles while dancing.","默认值 | Default: true").define("note_particles",true);
+        SEARCH=b.comment("基础搜索半径（格），另加实体宽高。","Base search radius in blocks, plus entity dimensions.","默认值 | Default: 8").defineInRange("search_radius",8,0,100);
+        DISTANCE=b.comment("停止跳舞的最大距离（格）。","Maximum distance in blocks to continue dancing.","默认值 | Default: 100").defineInRange("max_distance",100,1,Integer.MAX_VALUE);
+        b.pop(2);
+        SPEC=b.build();
     }
-
-    public static boolean blockDestructionAllowed() {
-        return Boolean.TRUE.equals(BLOCK_DESTRUCTION_ENABLED.get());
-    }
-
-    private WitherStormConfig() {
-    }
+    public static boolean blockDestructionAllowed(){return BLOCK_DESTRUCTION_ENABLED.get();}
 }

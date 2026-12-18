@@ -51,7 +51,7 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
     private boolean stormOwnerResolved;
 
     @Nullable
-    private BlockPos jukeboxToDanceTo;
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> DANCE_POS=SynchedEntityData.defineId(WitherStormPartEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
     private boolean restoredFromDisk;
 
@@ -118,6 +118,7 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
+        this.entityData.define(DANCE_POS,java.util.Optional.empty());
         this.entityData.define(DATA_SPLIT, false);
         this.entityData.define(OUTER_ARM,false);
         entityData.define(VANISH,0L);
@@ -156,12 +157,12 @@ public abstract class WitherStormPartEntity extends Monster implements StormJuke
     @Nullable
     @Override
     public BlockPos getJukeboxToDanceTo() {
-        return this.jukeboxToDanceTo;
+        return this.entityData.get(DANCE_POS).orElse(null);
     }
 
     @Override
     public void setJukeboxToDanceTo(@Nullable BlockPos pos) {
-        this.jukeboxToDanceTo = pos;
+        if(!level().isClientSide)this.entityData.set(DANCE_POS,java.util.Optional.ofNullable(pos));
     }
 
     protected boolean hasLivingResident() {

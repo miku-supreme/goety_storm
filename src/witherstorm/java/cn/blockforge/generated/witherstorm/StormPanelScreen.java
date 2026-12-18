@@ -98,7 +98,9 @@ final class StormPanelScreen extends Screen {
     }
     private void overview(GuiGraphics g,float delta){
         int kind=row.getInt("kind"),size=row.getInt("size"),next=0;
-        for(int n:STAGES)if(size<n && (kind==0?n<=12500:n>12500)){next=n;break;}
+        int evolve=row.contains("evolve")?row.getInt("evolve"):12500;
+        for(int n:STAGES)if(size<n && (kind==0?n<12500 && n<evolve:n>12500)){next=n;break;}
+        if(kind==0 && next==0 && size<evolve)next=evolve;
         g.fill(78,35,157,108,0xff100c1b);preview(g,kind,size,delta);
         label(g,163,39,123,kind==0?tr("early",row.getInt("phase")):kind==2?tr("split"):tr("phase"+row.getInt("phase")),0xffebbdff);
         label(g,163,55,123,status(row),0xffa1ecde);

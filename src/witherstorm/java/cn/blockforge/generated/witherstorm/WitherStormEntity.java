@@ -71,8 +71,10 @@ public class WitherStormEntity extends Summoned
 
     public static final int FISSION_SIZE = 300000;
 
-    private static final int STORM_SKELETON_COUNT = 8;
+    /** 唱片已发放标记（持久化到 persistentData，避免存档重载后重复给）。 */
+    private static final String DISC_GIVEN_TAG = "StormDiscGiven";
 
+    private static final int STORM_SKELETON_COUNT = 8;
     private static final int STORM_SKELETON_SUMMON_INTERVAL = 20 * 60;
 
     private static final int PLAIN_WITHER_FIRST_SUMMON_TICKS = 20 * 60 * 2;
@@ -132,7 +134,7 @@ public class WitherStormEntity extends Summoned
 
     private boolean griefing = true;
 
-    @Nullable private BlockPos jukeboxToDanceTo;
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> DANCE_POS=SynchedEntityData.defineId(WitherStormEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             Component.translatable("entity.goety_storm.wither_storm"),
@@ -209,6 +211,7 @@ public class WitherStormEntity extends Summoned
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
+        this.entityData.define(DANCE_POS,java.util.Optional.empty());
         this.entityData.define(DATA_SIZE, MIN_SIZE);
         this.entityData.define(DATA_NO_COMMAND_BLOCK, false);
         this.entityData.define(DEATH_PHASE,0);
@@ -217,12 +220,12 @@ public class WitherStormEntity extends Summoned
     @Nullable
     @Override
     public BlockPos getJukeboxToDanceTo() {
-        return this.jukeboxToDanceTo;
+        return this.entityData.get(DANCE_POS).orElse(null);
     }
 
     @Override
     public void setJukeboxToDanceTo(@Nullable BlockPos pos) {
-        this.jukeboxToDanceTo = pos;
+        if(!level().isClientSide)this.entityData.set(DANCE_POS,java.util.Optional.ofNullable(pos));
     }
 
     @Override
@@ -457,11 +460,14 @@ public class WitherStormEntity extends Summoned
                 this.doesntContainACommandBlock() ? 10.0D : 20.0D);
         this.xpReward = this.getSize();
 
-        if (this.tickCount == 1) {
+        // 唱片只给首次。原来和音效一起写在 tickCount == 1 里，而 tickCount 在存档重载后会从 0
+        // 重新计数 → 每次加载世界都会再发一张（用户 2026-12-09）。改用持久化标志。
+        if (!this.getPersistentData().getBoolean(DISC_GIVEN_TAG) && !this.doesntContainACommandBlock()) {
             LivingEntity initialOwner = this.getTrueOwner();
-            if (initialOwner != null && !this.doesntContainACommandBlock()) {
+            if (initialOwner != null) {
                 OwnerBoundLoot.deliver(this,
                         new ItemStack(WitherStormMod.MUSIC_DISC_WITHER_STORM_THEME.get()));
+                this.getPersistentData().putBoolean(DISC_GIVEN_TAG, true);
             }
         }
 
@@ -822,7 +828,7 @@ public class WitherStormEntity extends Summoned
             return;
         }
         for (WitherStormPartEntity part : this.allParts()) {
-            part.setJukeboxToDanceTo(this.getJukeboxToDanceTo());
+            if(part.getTarget()==null)part.setJukeboxToDanceTo(this.getJukeboxToDanceTo());
         }
     }
 
@@ -1020,7 +1026,7 @@ public class WitherStormEntity extends Summoned
                     for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
                             falling.getBoundingBox())) {
                         if (!this.isAlliedTo(victim)) {
-                            victim.hurt(this.damageSources().inWall(), 5.0F);
+                            victim.hurt(this.damageSources().inWall(), WitherStormConfig.STORM_CRUSH.get().floatValue());
                         }
                     }
                 }
@@ -1043,8 +1049,7 @@ public class WitherStormEntity extends Summoned
         for (FallingBlockEntity falling : this.level().getEntitiesOfClass(FallingBlockEntity.class,
                 this.getBoundingBox())) {
             falling.discard();
-            this.grow(this.getSize() + 3);
-            this.heal(2.0F);
+            StormSoulGrowth.consumeBlock(this);
         }
 
         for (ItemEntity item : this.level().getEntitiesOfClass(ItemEntity.class,
@@ -1052,15 +1057,14 @@ public class WitherStormEntity extends Summoned
             if(!StormDiet.accepts(this,item.getItem())) continue;
             int count = item.getItem().getCount();
             item.discard();
-            this.grow(this.getSize() + 1 + count);
-            this.heal(1.0F + count);
+            StormSoulGrowth.consumeStack(this,count);
         }
 
         for (AbstractArrow arrow : this.level().getEntitiesOfClass(AbstractArrow.class,
                 this.getBoundingBox().inflate(4.0D))) {
             arrow.discard();
-            this.grow(this.getSize() + 1);
-            this.heal(1.0F);
+            StormSoulGrowth.gain(this,WitherStormConfig.ARROW.get());
+            this.heal(WitherStormConfig.ARROW_HEAL.get().floatValue());
         }
     }
 
@@ -1125,12 +1129,12 @@ public class WitherStormEntity extends Summoned
             super.actuallyHurt(source, amount);
             return;
         }
-        SupremeBossHurt.hurt(this, source, amount, this.getMaxHealth() * BODY_DAMAGE_CAP_FRACTION);
+        SupremeBossHurt.hurt(this, source, amount, this.getMaxHealth() * WitherStormConfig.STORM_CAP.get().floatValue());
     }
 
     @Override
     public float entityDamageCap() {
-        return this.getMaxHealth() * BODY_DAMAGE_CAP_FRACTION;
+        return this.getMaxHealth() * WitherStormConfig.STORM_CAP.get().floatValue();
     }
 
     @Override

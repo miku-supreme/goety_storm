@@ -121,7 +121,7 @@ public class CommandBlockWitherEntity extends Summoned
 
     private int blockBreakCounter;
 
-    @Nullable private BlockPos jukeboxToDanceTo;
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> DANCE_POS=SynchedEntityData.defineId(CommandBlockWitherEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             Component.translatable("entity.goety_storm.command_block_wither"),
@@ -156,7 +156,12 @@ public class CommandBlockWitherEntity extends Summoned
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
-        this.entityData.define(DATA_SIZE, 0);
+        this.entityData.define(DANCE_POS,java.util.Optional.empty());
+        // 初始 size 必须等于血量基数 300：grow() 用的是 Math.max(300, size)，
+        // 如果这里从 0 起，size 涨到 300 之前的成长全都看不见（上限一直卡 300），
+        // 过了 300 才突然跳成实际值（用户 2026-12-09 实测「一开始血量上限不涨、后面突然几百血」）。
+        // 改从 300 起：上限从一开始就等于 size，成长立刻可见，成长速度与 12500 进化阈值都不变。
+        this.entityData.define(DATA_SIZE, 300);
         this.entityData.define(DATA_INVUL, 0);
     }
 
@@ -214,12 +219,12 @@ public class CommandBlockWitherEntity extends Summoned
     @Nullable
     @Override
     public BlockPos getJukeboxToDanceTo() {
-        return this.jukeboxToDanceTo;
+        return this.entityData.get(DANCE_POS).orElse(null);
     }
 
     @Override
     public void setJukeboxToDanceTo(@Nullable BlockPos pos) {
-        this.jukeboxToDanceTo = pos;
+        if(!level().isClientSide)this.entityData.set(DANCE_POS,java.util.Optional.ofNullable(pos));
     }
 
     public void startSpawnInvulnerability() {
@@ -348,7 +353,7 @@ public class CommandBlockWitherEntity extends Summoned
         this.tickVacuum();
         this.tickTargetInteraction();
         this.tickGrowthSounds();
-        if (!this.level().isClientSide && this.getSize() >= EVOLVE_SIZE) {
+        if (!this.level().isClientSide && this.getSize() >= WitherStormConfig.EVOLVE.get()) {
             this.evolveIntoStorm();
         }
         this.refreshDimensions();
@@ -583,8 +588,7 @@ public class CommandBlockWitherEntity extends Summoned
             if (state.isAir() || state.getDestroySpeed(this.level(), pos) == -1.0F) {
                 continue;
             }
-            this.grow(this.getSize() + 3);
-            this.heal(3.0F);
+            StormSoulGrowth.consumeBlock(this);
             if (!state.getFluidState().isEmpty()) {
                 this.level().removeBlock(pos, false);
             } else {
@@ -604,15 +608,14 @@ public class CommandBlockWitherEntity extends Summoned
             for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
                     falling.getBoundingBox())) {
                 if (!this.isAlliedTo(victim)) {
-                    victim.hurt(this.damageSources().inWall(), 1.0F);
+                    victim.hurt(this.damageSources().inWall(), WitherStormConfig.COMMAND_CRUSH.get().floatValue());
                 }
             }
         }
         for (FallingBlockEntity falling : this.level().getEntitiesOfClass(FallingBlockEntity.class,
                 this.getBoundingBox())) {
             falling.discard();
-            this.grow(this.getSize() + 3);
-            this.heal(3.0F);
+            StormSoulGrowth.consumeBlock(this);
         }
 
         for (ItemEntity item : this.level().getEntitiesOfClass(ItemEntity.class,
@@ -626,8 +629,7 @@ public class CommandBlockWitherEntity extends Summoned
             if(!StormDiet.accepts(this,item.getItem())) continue;
             int count = item.getItem().getCount();
             item.discard();
-            this.grow(this.getSize() + 1 + count);
-            this.heal(1.0F + count);
+            StormSoulGrowth.consumeStack(this,count);
         }
     }
 
@@ -657,11 +659,7 @@ public class CommandBlockWitherEntity extends Summoned
             if (!near.isAlive() || this.isAlliedTo(near) || near instanceof WitherStormEntity) {
                 continue;
             }
-            this.grow(this.getSize() + 1 + (int) (near.getBbHeight() * near.getBbHeight())
-                    + (int) (near.getBbWidth() * near.getBbWidth()));
-            this.heal(1.0F + near.getMaxHealth()
-                    + (int) (near.getBbHeight() * near.getBbHeight())
-                    + (int) (near.getBbWidth() * near.getBbWidth()));
+            StormSoulGrowth.consumeMob(this,near);
             near.hurt(this.damageSources().mobAttack(this), Float.MAX_VALUE);
         }
     }
@@ -818,6 +816,15 @@ public class CommandBlockWitherEntity extends Summoned
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (this.tickCount % 20 == 0 && this.getTrueOwner() instanceof ServerPlayer owner
+                && this.level().getServer() != null) {
+            net.minecraft.advancements.Advancement advancement = this.level().getServer().getAdvancements()
+                    .getAdvancement(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                            "goety_storm", "summon_command_block_wither"));
+            if (advancement != null) {
+                owner.getAdvancements().award(advancement, "summon_command_block_wither");
+            }
+        }
 
         if (this.blockBreakCounter > 0) {
             this.blockBreakCounter--;
@@ -945,7 +952,13 @@ public class CommandBlockWitherEntity extends Summoned
         if (this.distanceToSqr(candidate) > SIDE_HEAD_RANGE_SQR) {
             return false;
         }
-        return candidate == mainTarget || (candidate instanceof Enemy && this.canAttack(candidate));
+        // 副手目标必须和主手用同一套过滤：主手的 SummonTargetGoal 走的是
+        // MobUtil.isOwnedTargetable（内含无名套/巫袍/地脉/霜冻等全套中立判断），
+        // 原来这里只用 instanceof Enemy + 原版 canAttack，无名套中立后副手照样开火（用户 2026-12-09）。
+        return candidate == mainTarget
+                || (candidate instanceof Enemy
+                        && this.canAttack(candidate)
+                        && com.Polarice3.Goety.utils.MobUtil.isOwnedTargetable(this, candidate));
     }
 
     private void launchEnhancedSkull(int head, LivingEntity target) {
@@ -958,7 +971,8 @@ public class CommandBlockWitherEntity extends Summoned
         }
         EnhancedWitherSkull skull = new EnhancedWitherSkull(this.level(), this, dir);
         skull.setMainHeadShot(false);
-        skull.setMaxHealthBonusFraction(SIDE_HEAD_SKULL_MAX_HEALTH_FRACTION);
+        skull.setMaxHealthBonusFraction(WitherStormConfig.SIDE_SKULL.get().floatValue());
+        skull.getPersistentData().putBoolean("goety_storm:side_skull",true);
         skull.setExplosionPower(SIDE_HEAD_SKULL_EXPLOSION_POWER);
         skull.setPosRaw(spawn.x, spawn.y, spawn.z);
         this.level().addFreshEntity(skull);
@@ -1022,8 +1036,8 @@ public class CommandBlockWitherEntity extends Summoned
 
     @Override
     public float entityDamageCap() {
-        return this.getHealth() > DAMAGE_CAP_HEALTH_THRESHOLD
-                ? this.getMaxHealth() * DAMAGE_CAP_MAX_HEALTH_FRACTION : 0.0F;
+        return this.getHealth() > WitherStormConfig.THRESHOLD.get().floatValue()
+                ? this.getMaxHealth() * WitherStormConfig.COMMAND_CAP.get().floatValue() : 0.0F;
     }
 
     @Override

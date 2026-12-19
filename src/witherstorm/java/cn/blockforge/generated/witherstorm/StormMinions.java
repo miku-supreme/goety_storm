@@ -50,6 +50,8 @@ public final class StormMinions {
 
     public static final String SKELETON = "skeleton";
     public static final String PLAIN_WITHER = "plain_wither";
+    static final String LARGE="goety_storm:large";
+    private static final String STAGE="goety_storm:stage46";
 
     public static final int PLAIN_WITHER_LIFE_TICKS = 20 * 60 * 8;
 
@@ -155,27 +157,51 @@ public final class StormMinions {
 
     private static void applySkeletonBoons(WitherSkeletonServant minion, LivingEntity boss,
             int level, boolean stormTier) {
-        if (stormTier) {
-            addInfinite(minion, GoetyEffects.BUFF.get(), 2, boss);
-            addInfinite(minion, MobEffects.MOVEMENT_SPEED, 0, boss);
-            addInfinite(minion, MobEffects.DAMAGE_RESISTANCE, 0, boss);
-            addInfinite(minion, GoetyEffects.NECROSIS.get(), 0, boss);
-            addInfinite(minion, MobEffects.DAMAGE_BOOST, 0, boss);
-            return;
+        var tag=minion.getPersistentData();
+        if(!SKELETON.equals(tag.getString(KEY_MINION)))return;
+        if(!tag.contains(STAGE) && minion.isAddedToWorld()){
+            // 旧档不记录效果来源，仅迁移风暴旧档位对应的永久效果，不清除临时或更高等级增益。
+            if(level>=2) retire(minion,GoetyEffects.BUFF.get(),level/2-1);
+            if(level>=3) retire(minion,MobEffects.MOVEMENT_SPEED,0);
+            if(level>=4) retire(minion,MobEffects.DAMAGE_RESISTANCE,0);
         }
-        int vigor = level / 2;
-        if (vigor > 0) {
-            addInfinite(minion, GoetyEffects.BUFF.get(), vigor - 1, boss);
+        tag.putInt(STAGE,stormTier?SKELETON_MAX_LEVEL+1:level);
+        boolean large=level>=4;
+        float before=minion.getMaxHealth();
+        StormSkeletonGrowth.apply(level,minion.getAttribute(Attributes.ATTACK_DAMAGE),
+                minion.getAttribute(Attributes.MOVEMENT_SPEED),minion.getAttribute(Attributes.MAX_HEALTH));
+        if(before!=minion.getMaxHealth()){
+            float extra=Math.max(0,minion.getMaxHealth()-before);
+            minion.setHealth(Math.min(minion.getMaxHealth(),minion.getHealth()+extra));
         }
-        if (level >= 3) {
-            addInfinite(minion, MobEffects.MOVEMENT_SPEED, 0, boss);
+        if(tag.getBoolean(LARGE)!=large){
+            tag.putBoolean(LARGE,large);
+            minion.refreshDimensions();
+            StormHorizon.refreshMinion(minion);
         }
-        if (level >= 4) {
-            addInfinite(minion, MobEffects.DAMAGE_RESISTANCE, 0, boss);
+        if(level>=5)addInfinite(minion,GoetyEffects.NECROSIS.get(),0,boss);
+        if(level>=SKELETON_MAX_LEVEL)addInfinite(minion,GoetyEffects.IRON_HIDE.get(),0,boss);
+        if(stormTier){
+            addInfinite(minion,MobEffects.DAMAGE_BOOST,0,boss);
+            addInfinite(minion,GoetyEffects.CHARGED.get(),0,boss);
         }
-        if (level >= 5) {
-            addInfinite(minion, GoetyEffects.NECROSIS.get(), 0, boss);
-        }
+    }
+
+    private static void retire(WitherSkeletonServant mob,MobEffect effect,int highest){
+        var active=mob.getEffect(effect);
+        if(active!=null && active.isInfiniteDuration() && active.getAmplifier()<=highest
+                && active.isVisible() && !active.isAmbient())mob.removeEffect(effect);
+    }
+
+    static void refreshGrowth(WitherSkeletonServant mob){
+        var data=mob.getPersistentData();
+        if(!SKELETON.equals(data.getString(KEY_MINION)))return;
+        var owner=mob.getTrueOwner();
+        boolean full=owner instanceof WitherStormEntity;
+        int level=full?STORM_SKELETON_LEVEL:owner instanceof CommandBlockWitherEntity early?early.getFormStage():-1;
+        if(level<0)return;
+        if(!data.contains(STAGE) || data.getInt(STAGE)!=(full?SKELETON_MAX_LEVEL+1:level))
+            applySkeletonBoons(mob,owner,level,full);
     }
 
     private static void addInfinite(LivingEntity minion, MobEffect effect, int amplifier,
@@ -244,12 +270,6 @@ public final class StormMinions {
         equipSkeleton(minion, level);
         enchantSkeletonGear(minion, level, stormTier);
         applyKnockbackResistance(minion, level);
-        if (level >= SKELETON_MAX_LEVEL) {
-            addInfinite(minion, goetyEffect("iron_hide", MobEffects.DAMAGE_RESISTANCE), 0, boss);
-        }
-        if (stormTier) {
-            addInfinite(minion, GoetyEffects.CHARGED.get(), 0, boss);
-        }
         ServantArmorTrims.applyWitherSkeletonTrim(minion);
     }
 
@@ -401,6 +421,7 @@ public final class StormMinions {
             mark(servant, PLAIN_WITHER, PLAIN_WITHER_LIFE_TICKS);
             data.putBoolean(KEY_NO_BOON, true);
             servant.setLimitedLife(PLAIN_WITHER_LIFE_TICKS);
+            StormHorizon.refreshMinion(servant);
             return;
         }
         int life = data.getInt(KEY_LIFE);

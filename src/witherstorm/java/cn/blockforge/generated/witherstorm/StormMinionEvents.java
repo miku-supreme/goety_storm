@@ -36,6 +36,20 @@ public final class StormMinionEvents {
     private StormMinionEvents() {
     }
 
+    @SubscribeEvent public static void size(net.minecraftforge.event.entity.EntityEvent.Size event){
+        if(!(event.getEntity() instanceof WitherSkeletonServant skeleton))return;
+        var tag=skeleton.getPersistentData();
+        if(!tag.getBoolean(StormMinions.LARGE) || !StormMinions.SKELETON.equals(tag.getString(StormMinions.KEY_MINION)))return;
+        var size=event.getNewSize();
+        event.setNewSize(net.minecraft.world.entity.EntityDimensions.scalable(size.width*1.2F,size.height*1.2F),false);
+        event.setNewEyeHeight(event.getNewEyeHeight()*1.2F);
+    }
+
+    @SubscribeEvent public static void restore(net.minecraftforge.event.entity.EntityJoinLevelEvent event){
+        if(!event.getLevel().isClientSide() && event.getEntity() instanceof WitherSkeletonServant skeleton
+                && skeleton.getPersistentData().getBoolean(StormMinions.LARGE))skeleton.refreshDimensions();
+    }
+
     @SubscribeEvent
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
@@ -51,6 +65,7 @@ public final class StormMinionEvents {
             return;
         }
         if (entity instanceof WitherSkeletonServant skeleton) {
+            StormMinions.refreshGrowth(skeleton);
             StormSkeletonFollowGoal.attach(skeleton, skeleton.getTrueOwner());
             StormSkeletonTargetGoal.attach(skeleton, skeleton.getTrueOwner());
         }

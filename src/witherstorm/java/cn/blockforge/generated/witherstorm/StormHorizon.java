@@ -27,8 +27,8 @@ public final class StormHorizon {
     static Set<LivingEntity> loaded(ServerLevel level){return ACTIVE.getOrDefault(level,Collections.emptySet());}
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "5",
-            "5"::equals, "5"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "6",
+            "6"::equals, "6"::equals);
     private static final String VISUAL_ID="goety_storm:visual_id";
     private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -85,6 +85,10 @@ public final class StormHorizon {
             CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
     }
     static void register() {
+        CHANNEL.messageBuilder(MinionView.class,2,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(MinionView::write).decoder(MinionView::read)
+                .consumerMainThread((packet,context)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        ()->()->StormMinionClient.accept(packet))).add();
         CHANNEL.messageBuilder(Transition.class,1,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(Transition::write).decoder(Transition::read)
                 .consumerMainThread((packet,context)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->StormTransition.accept(packet))).add();
@@ -92,6 +96,22 @@ public final class StormHorizon {
                 .encoder(Snapshot::write).decoder(Snapshot::read)
                 .consumerMainThread((packet, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                         () -> () -> StormSky.accept(packet))).add();
+    }
+
+    record MinionView(int id,UUID uuid,boolean skeleton,boolean large){
+        MinionView(LivingEntity entity){this(entity.getId(),entity.getUUID(),
+                StormMinions.SKELETON.equals(entity.getPersistentData().getString(StormMinions.KEY_MINION)),
+                entity.getPersistentData().getBoolean(StormMinions.LARGE));}
+        void write(FriendlyByteBuf b){b.writeVarInt(id);b.writeUUID(uuid);b.writeBoolean(skeleton);b.writeBoolean(large);}
+        static MinionView read(FriendlyByteBuf b){return new MinionView(b.readVarInt(),b.readUUID(),b.readBoolean(),b.readBoolean());}
+    }
+    static void refreshMinion(LivingEntity mob){
+        if(mob.isAddedToWorld() && !mob.level().isClientSide)
+            CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->mob),new MinionView(mob));
+    }
+    @SubscribeEvent public static void trackMinion(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event){
+        if(event.getEntity() instanceof ServerPlayer player && event.getTarget() instanceof LivingEntity mob && StormMinions.isStormMinion(mob))
+            CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new MinionView(mob));
     }
 
     @SubscribeEvent

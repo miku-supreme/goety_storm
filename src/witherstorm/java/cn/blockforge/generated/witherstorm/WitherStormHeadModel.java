@@ -187,6 +187,6 @@ public final class WitherStormHeadModel extends HierarchicalModel<WitherStormHea
             this.back_mouth.xRot += Mth.cos(ageInTicks * 0.5F) * 0.5F;
             this.back_mouth.zRot += Mth.cos(ageInTicks * 0.25F) * 0.5F;
         }
-        this.jaw.xRot = storm.openMouthCounter > 0 ? 0.5F : 0.0F;
+        this.jaw.xRot = storm.jawAngle(Mth.frac(ageInTicks));
     }
 }

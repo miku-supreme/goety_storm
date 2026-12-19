@@ -43,7 +43,6 @@ public final class StormVoices {
     }
     static void roar(WitherStormHeadEntity head) {
         if(gone(head)) return;
-        head.openMouthCounter=30;
         play(head,WitherStormSounds.WITHER_STORM_ROAR.get(),head.isShiftKeyDown()?1:100,1);
     }
     static void early(CommandBlockWitherEntity e,SoundEvent event,float volume,float pitch) {

@@ -284,7 +284,10 @@ public class WitherStormSkullEntity extends AbstractHurtingProjectile {
 
     private void spawnWitherCloud(byte duration, Difficulty difficulty, Mob owner) {
         AlliedEffectCloud cloud = new AlliedEffectCloud(this.level(), this.getX(), this.getY(), this.getZ());
-        cloud.setOwner(owner);
+        // 头颅不是 IOwned，交给它会让药水云无法识别玩家主人。沿用爆炸友军保护的归属链。
+        LivingEntity master = WitherStormEvents.Game.stormOwnerOf(owner);
+        WitherStormEntity body = owner instanceof WitherStormPartEntity part ? part.getResidentWitherStorm() : null;
+        cloud.setOwner(master != null ? master : body != null ? body : owner);
         cloud.setParticle(ParticleTypes.SMOKE);
         cloud.addEffect(new MobEffectInstance(MobEffects.WITHER, 40 * duration, 1 + difficulty.getId()));
         cloud.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20 * duration));

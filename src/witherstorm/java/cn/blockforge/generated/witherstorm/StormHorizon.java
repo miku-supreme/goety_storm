@@ -60,7 +60,7 @@ public final class StormHorizon {
         static Snapshot read(FriendlyByteBuf b) {
             ResourceLocation dim = b.readResourceLocation();
             int n = b.readVarInt();
-            if (n < 0 || n > LIMIT) throw new IllegalArgumentException("风暴快照数量无效");
+            if (n < 0 || n > LIMIT) throw new IllegalArgumentException("Invalid Wither Storm snapshot count: " + n + " (expected 0 to " + LIMIT + ")");
             List<View> list = new ArrayList<>(n);
             for (int i=0; i<n; ++i) list.add(View.read(b));
             return new Snapshot(dim, list);

@@ -36,7 +36,19 @@ import com.Polarice3.Goety.common.effects.GoetyEffects;
 
 public class WitherStormHeadEntity extends WitherStormPartEntity implements RangedAttackMob {
 
-    public int openMouthCounter;
+    private int openMouthCounter;
+    private float previousJaw, currentJaw;
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> MOUTH_OPEN=
+            net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+
+    private void openMouth(int ticks) {
+        openMouthCounter = ticks;
+        entityData.set(MOUTH_OPEN,true);
+    }
+
+    float jawAngle(float partial) {
+        return Mth.lerp(partial,previousJaw,currentJaw);
+    }
 
     private static final int MAX_DEATH_BURST_PER_TICK = 8;
 
@@ -51,7 +63,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     private static final float TURN=2.0F;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> FINALE=
             net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
-    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(FINALE,false);entityData.define(DOCKED,false);}
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(FINALE,false);entityData.define(DOCKED,false);entityData.define(MOUTH_OPEN,false);}
     boolean inFinale(){return entityData.get(FINALE);}
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DOCKED=
             net.minecraft.network.syncher.SynchedEntityData.defineId(WitherStormHeadEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
@@ -158,7 +170,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
     @Override
     public void playAmbientSound() {
         if (!level().isClientSide && !isSilent() && !isInvisible() && hasLivingResident()) {
-            openMouthCounter=30;
+            openMouth(30);
             level().broadcastEntityEvent(this,ROAR_SOUND);
         }
     }
@@ -193,7 +205,8 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             xRotO=beforePitch;
         }
         if (this.level().isClientSide) {
-            if(openMouthCounter>0) openMouthCounter--;
+            previousJaw=currentJaw;
+            currentJaw=entityData.get(MOUTH_OPEN)?0.5F:0.0F;
             if (this.getHealth() <= 0.0F) {
                 this.level().addParticle(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
                         this.getX() + (this.random.nextFloat() - 0.5F) * 9.0F,
@@ -203,9 +216,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             }
             return;
         }
-        if (this.openMouthCounter > 0) {
-            this.openMouthCounter--;
-        }
+        if (openMouthCounter > 0 && --openMouthCounter == 0) entityData.set(MOUTH_OPEN,false);
         if (this.tickCount == 25) {
             this.tickCount += 40 + this.random.nextInt(120);
         }
@@ -293,7 +304,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
                 if(beamHits.contains(primary) && primary==damagedBoss
                         && level().getGameTime()-lastBossHit<StormBeamDamage.INTERVAL) prey=primary;
                 if (this.distanceToSqr(primary) < 512.0D) {
-                    this.openMouthCounter = 5;
+                    openMouth(5);
                     if ((this.tickCount + this.getId()) % 10 == 0) {
                         this.doHurtTarget(primary);
                     }
@@ -509,7 +520,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
             victim.discard();
         }
         StormSoulGrowth.consumeMob(storm,victim);
-        this.openMouthCounter = 2;
+        openMouth(2);
     }
 
     @Override
@@ -565,7 +576,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         skull.setPos(this.getX() + look.x * 2.0D, this.getY() + 2.0D, this.getZ() + look.z * 2.0D);
         skull.damage = (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getValue();
         this.level().addFreshEntity(skull);
-        this.openMouthCounter = 5;
+        openMouth(5);
         this.playSound(net.minecraft.sounds.SoundEvents.WITHER_SHOOT, 10.0F, 0.8F);
     }
 

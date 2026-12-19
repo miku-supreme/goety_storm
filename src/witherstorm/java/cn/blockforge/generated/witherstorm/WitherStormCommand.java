@@ -62,12 +62,12 @@ public final class WitherStormCommand {
                 e->e.isAlive() && e.distanceToSqr(p)<=SEARCH_RADIUS*SEARCH_RADIUS && (split?
                     e instanceof WitherStormEntity storm && !storm.doesntContainACommandBlock():e instanceof CommandBlockWitherEntity))
                 .stream().min(java.util.Comparator.comparingDouble(e->e.distanceToSqr(p))).orElse(null);
-        if(entity==null) {src.sendFailure(Component.literal(split?"128 格内没有完整凋灵风暴。":"128 格内没有命令方块凋灵。"));return 0;}
+        if(entity==null) {src.sendFailure(message(split?"no_intact":"no_early",(int)SEARCH_RADIUS));return 0;}
         if(preview) StormHorizon.transition(entity,entity,split,true);
         else if(!(split?((WitherStormEntity)entity).spawnFission():((CommandBlockWitherEntity)entity).evolveIntoStorm())) {
-            src.sendFailure(Component.literal("新实体未能加入世界。"));return 0;
+            src.sendFailure(message("spawn_failed"));return 0;
         }
-        src.sendSuccess(()->Component.literal((preview?"仅预览：":"已触发：")+(split?"凋灵风暴分裂":"命令方块凋灵进化")),!preview);
+        src.sendSuccess(()->message(preview?"preview":"triggered",message(split?"split":"evolve")),!preview);
         return 1;
     }
 
@@ -77,7 +77,7 @@ public final class WitherStormCommand {
         List<WitherStormEntity> storms = level.getEntitiesOfClass(WitherStormEntity.class, searchArea(source),
                 storm -> storm.isAlive() && !storm.doesntContainACommandBlock());
         if (storms.isEmpty()) {
-            source.sendFailure(Component.literal("128 格内没有可以成长的完整凋灵风暴。"));
+            source.sendFailure(message("no_storm_growth", (int) SEARCH_RADIUS));
             return 0;
         }
         int value = add
@@ -89,8 +89,7 @@ public final class WitherStormCommand {
             storm.grow(target);
             settleHealth(storm, before, storm.getSize());
         }
-        String verb = add ? "提高 " + value : "设为 " + value;
-        source.sendSuccess(() -> Component.literal("已把 " + storms.size() + " 头凋灵风暴的成长" + verb + "。"), true);
+        source.sendSuccess(() -> message(add ? "storm_add" : "storm_set", storms.size(), value), true);
         return storms.size();
     }
 
@@ -99,25 +98,28 @@ public final class WitherStormCommand {
         List<WitherStormEntity> storms =
                 source.getLevel().getEntitiesOfClass(WitherStormEntity.class, searchArea(source));
         if (storms.isEmpty()) {
-            source.sendFailure(Component.literal("128 格内没有凋灵风暴。"));
+            source.sendFailure(message("no_storm", (int) SEARCH_RADIUS));
             return 0;
         }
         for (WitherStormEntity storm : storms) {
-            String line = "凋灵风暴（" + storm.getStringUUID() + "）：成长 " + storm.getSize()
-                    + "，阶段 " + phaseName(storm.getPhase())
-                    + "，生命 " + Math.round(storm.getHealth()) + "/" + Math.round(storm.getMaxHealth())
-                    + "，命令方块核心 " + (storm.doesntContainACommandBlock() ? "已剥离" : "完好");
-            source.sendSuccess(() -> Component.literal(line), false);
+            Component line = message("storm_info", storm.getStringUUID(), storm.getSize(), phaseName(storm.getPhase()),
+                    Math.round(storm.getHealth()), Math.round(storm.getMaxHealth()),
+                    message(storm.doesntContainACommandBlock() ? "detached" : "intact"));
+            source.sendSuccess(() -> line, false);
         }
         return storms.size();
     }
 
-    private static String phaseName(int phase) {
-        return switch (phase) {
-            case 1 -> "Devourer（吞噬者）";
-            case 2 -> "ThunderStorm（雷暴）";
-            default -> "Destroyer（毁灭者）";
-        };
+    private static Component message(String key, Object... args) {
+        return Component.translatable("commands.goety_storm." + key, args);
+    }
+
+    private static Component phaseName(int phase) {
+        return message(switch (phase) {
+            case 1 -> "devourer";
+            case 2 -> "thunderstorm";
+            default -> "destroyer";
+        });
     }
 
     private static int stormClean(CommandContext<CommandSourceStack> context, boolean includeFissions) {
@@ -146,11 +148,10 @@ public final class WitherStormCommand {
         int cleanedParts = parts;
         int cleanedStorms = storms;
         if (cleanedParts == 0 && cleanedStorms == 0) {
-            source.sendSuccess(() -> Component.literal("128 格内没有需要清理的凋灵风暴残留。"), false);
+            source.sendSuccess(() -> message("clean_none", (int) SEARCH_RADIUS), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("已清理 " + cleanedStorms + " 个风暴本体、"
-                + cleanedParts + " 个孤儿部件。"), true);
+        source.sendSuccess(() -> message("clean", cleanedStorms, cleanedParts), true);
         return cleanedStorms + cleanedParts;
     }
 
@@ -160,7 +161,7 @@ public final class WitherStormCommand {
         List<CommandBlockWitherEntity> withers =
                 level.getEntitiesOfClass(CommandBlockWitherEntity.class, searchArea(source));
         if (withers.isEmpty()) {
-            source.sendFailure(Component.literal("128 格内没有可以成长的命令方块凋灵。"));
+            source.sendFailure(message("no_early_growth", (int) SEARCH_RADIUS));
             return 0;
         }
         int value = add
@@ -174,9 +175,8 @@ public final class WitherStormCommand {
             settleHealth(wither, before, wither.getSize());
             changed++;
         }
-        String verb = add ? "提高 " + value : "设为 " + value;
         int count = changed;
-        source.sendSuccess(() -> Component.literal("已把 " + count + " 只命令方块凋灵的成长" + verb + "。"), true);
+        source.sendSuccess(() -> message(add ? "early_add" : "early_set", count, value), true);
         return count;
     }
 
@@ -185,14 +185,13 @@ public final class WitherStormCommand {
         List<CommandBlockWitherEntity> withers =
                 source.getLevel().getEntitiesOfClass(CommandBlockWitherEntity.class, searchArea(source));
         if (withers.isEmpty()) {
-            source.sendFailure(Component.literal("128 格内没有命令方块凋灵。"));
+            source.sendFailure(message("no_early", (int) SEARCH_RADIUS));
             return 0;
         }
         for (CommandBlockWitherEntity wither : withers) {
-            String line = "命令方块凋灵（" + wither.getStringUUID() + "）：成长 " + wither.getSize()
-                    + "，形态档位 " + wither.getFormStage() + "/7"
-                    + "，生命 " + Math.round(wither.getHealth()) + "/" + Math.round(wither.getMaxHealth());
-            source.sendSuccess(() -> Component.literal(line), false);
+            Component line = message("early_info", wither.getStringUUID(), wither.getSize(), wither.getFormStage(),
+                    Math.round(wither.getHealth()), Math.round(wither.getMaxHealth()));
+            source.sendSuccess(() -> line, false);
         }
         return withers.size();
     }

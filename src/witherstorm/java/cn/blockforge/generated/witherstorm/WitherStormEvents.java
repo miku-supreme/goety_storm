@@ -327,7 +327,7 @@ public final class WitherStormEvents {
         }
 
         @Nullable
-        private static LivingEntity stormOwnerOf(@Nullable Entity source) {
+        static LivingEntity stormOwnerOf(@Nullable Entity source) {
             if (source instanceof WitherStormPartEntity part) {
                 return part.getStormOwner();
             }

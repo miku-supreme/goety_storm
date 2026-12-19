@@ -100,7 +100,7 @@ public final class WitherStormMod {
         WitherStormEnchantments.ENCHANTMENTS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);
-        LOGGER.info("[{}] 独立 jar 已加载；共享框架来自 {}，主模组已就位：{}（方案 A）",
+        LOGGER.info("[{}] Wither Storm initialized. Dependency {} loaded: {}",
                 MOD_ID, GeneratedMod.MOD_ID, ModList.get().isLoaded(GeneratedMod.MOD_ID));
     }
 }

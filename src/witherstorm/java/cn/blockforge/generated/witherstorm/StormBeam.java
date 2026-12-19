@@ -64,7 +64,8 @@ public final class StormBeam {
         Vector3f startOffset = local.getTranslation(new Vector3f());
         Vector3f axis = local.transformDirection(new Vector3f(0,0,-1));
         if (!axis.isFinite() || !startOffset.isFinite() || axis.lengthSquared()<1e-6f) return;
-        Vec3 eye = head.getPosition(partial).add(startOffset.x,startOffset.y,startOffset.z);
+        Vec3 origin=StormFlightView.pos(head,partial);
+        Vec3 eye = origin.add(startOffset.x,startOffset.y,startOffset.z);
         Vec3 dir = new Vec3(axis.x,axis.y,axis.z).normalize();
         float scale = axis.length();
         double distance=mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye);
@@ -73,8 +74,7 @@ public final class StormBeam {
         if (length < 0.1f) return;
         WitherStormEntity body=head instanceof WitherStormHeadEntity h ? StormSky.bodyFor(h,partial) : null;
         StormSky.Track track=StormSky.active(body==null?head.getId():body.getId());
-        Vec3 origin=head.getPosition(partial);
-        Vec3 center=body==null?Vec3.ZERO:body.getPosition(partial).subtract(origin);
+        Vec3 center=body==null?Vec3.ZERO:StormFlightView.pos(body,partial).subtract(origin);
         if (track==null) {
             // 快照未到或本体暂时不可见时仍保留光束，不让追踪距离改变玩法提示。
             float power=StormSky.smooth((head.tickCount+partial)/40f);

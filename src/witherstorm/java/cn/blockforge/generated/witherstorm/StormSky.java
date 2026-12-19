@@ -51,16 +51,17 @@ public final class StormSky {
         boolean liveCore(int now) {return !view.split() && !view.early() && !missing && now-seen<3*StormHorizon.INTERVAL;}
         StormHorizon.View view;
         Vec3 from;
+        Vec3 incoming=Vec3.ZERO,outgoing=Vec3.ZERO;
         float yaw, fade, share, lastShare, lastFade, localWeight, lastLocalWeight;
         Vec3 lastLocal;
         int seen;
         Track(StormHorizon.View v) { view=v; from=v.pos(); yaw=v.yaw(); seen=ticks; }
         float progress(float partial) { return Mth.clamp((ticks-seen+partial)/StormHorizon.INTERVAL,0,1); }
-        Vec3 pos(float partial) { return from.lerp(view.pos(),progress(partial)); }
+        Vec3 pos(float partial) { return StormFlightView.curve(from,view.pos(),incoming,outgoing,progress(partial)); }
         Vec3 skyCenter(float partial) {
             Vec3 synced=pos(partial);
             var local=world.getEntity(view.id());
-            Vec3 near=local!=null && local.isAlive() ? local.getPosition(partial) : lastLocal;
+            Vec3 near=local!=null && local.isAlive() ? StormFlightView.pos(local,partial) : lastLocal;
             return near==null ? synced : synced.lerp(near,Mth.lerp(partial,lastLocalWeight,localWeight));
         }
         void update(StormHorizon.View next) {
@@ -71,9 +72,14 @@ public final class StormSky {
                 lastLocal=null; localWeight=lastLocalWeight=0;
             }
             missing=false;
-            from=pos(0);
+            Vec3 previous=pos(0);
+            incoming=outgoing;
+            outgoing=next.pos().subtract(view.pos());
+            from=previous;
             yaw=Mth.rotLerp(progress(0),yaw,view.yaw());
-            if (from.distanceToSqr(next.pos())>64*64) from=next.pos();
+            if (view.id()!=next.id() || from.distanceToSqr(next.pos())>64*64) {
+                from=next.pos();incoming=outgoing=Vec3.ZERO;
+            }
             seen=ticks; view=next;
         }
         float growth() {
@@ -254,10 +260,12 @@ public final class StormSky {
                     float range=Minecraft.getInstance().gameRenderer.getRenderDistance();
                     if (range<=0 || (offset.lengthSqr()<=range*range && live.shouldRenderAtSqrDistance(offset.lengthSqr()))) continue;
                 }
+                offset=t.skyCenter(partial).subtract(eye);
                 float far=1-smooth(((float)offset.length()/StormHorizon.RANGE-0.8f)/0.2f);
                 if (far>0 && offset.lengthSqr()>1) {
                     t.distant=true;
                     StormSilhouette.draw(SKY,pose,t.view,offset,
+                            live instanceof WitherStormEntity storm?Mth.rotLerp(partial,storm.yBodyRotO,storm.yBodyRot):
                             Mth.rotLerp(t.progress(partial),t.yaw,t.view.yaw()),t.fx.light.sample(partial)*far,world.getGameTime()+(double)partial);
                     StormDebris.horizon(SKY,pose,t,offset,t.fx.debris.sample(partial)*far,world.getGameTime()+(double)partial);
                     if (live!=null) DRAWN.add(t.view.id());

@@ -245,7 +245,7 @@ public class WitherStormHeadEntity extends WitherStormPartEntity implements Rang
         if (rider != null) {
             rider.resetFallDistance();
             rider.invulnerableTime = 40;
-            rider.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 4), this);
+            rider.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 4, false, false, true), this);
             this.setYRot(rider.getYRot());
             this.setYHeadRot(rider.getYRot());
             this.setXRot(rider.getXRot());

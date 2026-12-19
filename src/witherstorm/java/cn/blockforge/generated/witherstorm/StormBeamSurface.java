@@ -42,7 +42,7 @@ final class StormBeamSurface {
         if(old!=null && old.n==n && old.tick<=tick && old.reach==reach && Math.abs(old.scale-scale)<.001
                 && (old.tick==tick || (tick-old.tick<2 && old.eye.distanceToSqr(eye)<.04
                 && old.axis.distanceToSqr(axis)*old.longest*old.longest*scale*scale<.16 && old.x.dot(x)>.9999))) return old;
-        StormBeamSurface result=new StormBeamSurface(eye,axis,x,y,head.getPosition(partial),local,scale,reach,start,n,tick);
+        StormBeamSurface result=new StormBeamSurface(eye,axis,x,y,StormFlightView.pos(head,partial),local,scale,reach,start,n,tick);
         boolean stable=old!=null && old.tick<=tick && old.reach==reach && old.eye.distanceToSqr(eye)<.04
                 && old.axis.distanceToSqr(axis)*reach*reach<.16 && old.x.dot(x)>.9999;
         result.fill((u,v)->{
@@ -107,14 +107,11 @@ final class StormBeamSurface {
         return cells[j*n+i];
     }
     private Vec3 at(double u,double v,double d) {
-        double w=StormBeamVolume.width(start,d);
+        double w=visualWidth(start,d);
         return eye.add(axis.scale(d)).add(x.scale(u*w)).add(y.scale(v*w));
     }
     private Contact trace(LivingEntity head,double u,double v) {
-        double bend=Math.min(reach,StormBeamVolume.FLARE);
-        Vec3 a=at(u,v,0),b=at(u,v,bend);
-        Contact hit=segment(head,a,b);
-        if(hit==null && reach>bend) hit=segment(head,b,at(u,v,reach));
+        Contact hit=segment(head,at(u,v,0),at(u,v,reach));
         return hit!=null?hit:new Contact(reach,null,null,null);
     }
     private Contact segment(LivingEntity head,Vec3 a,Vec3 b) {
@@ -151,25 +148,25 @@ final class StormBeamSurface {
                 float a=(2f*i/n-1)*w,b=(2f*(i+1)/n-1)*w;
                 float u=side<2?a:side==2?-w:w, v=side<2?(side==0?-w:w):a;
                 float du=side<2?b:u,dv=side<2?v:b;
-                float end=depth((u+du)*.5f,(v+dv)*.5f)*scale;
-                float cut=Math.min(StormBeamVolume.FLARE,end);
-                strip(out,matrix,u,v,du,dv,0,cut,layer,power);
-                if(end>cut) strip(out,matrix,u,v,du,dv,cut,end,layer,power);
+                Contact sample=cell((u+du)*.5f,(v+dv)*.5f);
+                float end=(float)sample.depth;
+                if(end<=0)continue;
+                point(out,matrix,u,v,0,layer,power);point(out,matrix,du,dv,0,layer,power);
+                point(out,matrix,du,dv,end,layer,power);point(out,matrix,u,v,end,layer,power);
             }
         }
         // 将首次受光的实际碰撞面投回头部空间，每个面只绘一次。
         for(Contact c:lit.values()) project(out,matrix,c,power);
     }
     private record Face(AABB box,Direction face) {}
-    private void strip(VertexConsumer out,Matrix4f m,float u,float v,float a,float b,float from,float to,int layer,float power) {
-        if(to<=from) return;
-        point(out,m,u,v,from,layer,power);point(out,m,a,b,from,layer,power);
-        point(out,m,a,b,to,layer,power);point(out,m,u,v,to,layer,power);
-    }
     private void point(VertexConsumer out,Matrix4f m,float u,float v,float d,int layer,float power) {
-        float r=(float)StormBeamVolume.width(start,d)/scale;
+        float r=(float)visualWidth(start,d)/scale;
         int alpha=(int)((layer==0?155:115)*(1.04-.12*d/reach)*power);
         out.vertex(m,u*r,v*r,-d/scale).color(237+layer*18,159+layer*70,255,alpha).endVertex();
+    }
+    static double visualWidth(double start,double d){
+        // 仅客户端视觉锥持续展开；服务端仍沿用原有吸取体积。
+        return start+StormBeamVolume.SLOPE*d;
     }
     private void project(VertexConsumer out,Matrix4f m,Contact c,float power) {
         Direction f=c.face; AABB box=c.box;
@@ -184,7 +181,7 @@ final class StormBeamSurface {
         for(int k=0;k<4;k++) {
             Vec3 p=center.add(a.scale(k==0||k==3?-1:1)).add(b.scale(k<2?-1:1));
             Vec3 delta=p.subtract(eye);
-            double r=StormBeamVolume.width(start,Math.max(0,delta.dot(axis)));
+            double r=visualWidth(start,Math.max(0,delta.dot(axis)));
             double edge=Math.max(Math.abs(delta.dot(x)),Math.abs(delta.dot(y)))/r;
             float alpha=power*(float)(.35+.65*facing)*StormSky.smooth((float)((1-edge)*3));
             Vec3 rel=p.add(normal.scale(.004)).subtract(anchor);

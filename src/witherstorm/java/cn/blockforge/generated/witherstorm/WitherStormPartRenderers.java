@@ -11,6 +11,11 @@ final class WitherStormPartRenderers {
     private WitherStormPartRenderers() {
     }
 
+    private static void follow(WitherStormPartEntity e,float partial,PoseStack pose){
+        var shift=StormFlightView.offset(e,partial);
+        pose.pushPose();pose.translate(shift.x,shift.y,shift.z);
+    }
+
     private static boolean finale(WitherStormPartEntity part,float partial,PoseStack pose,
             net.minecraft.client.renderer.MultiBufferSource buffers,net.minecraft.client.model.geom.ModelPart root,
             ResourceLocation texture,boolean heavy) {
@@ -68,7 +73,9 @@ final class WitherStormPartRenderers {
         public void render(WitherStormHeadEntity e,float yaw,float partial,PoseStack pose,net.minecraft.client.renderer.MultiBufferSource buffers,int light) {
             if(e.finaleEnd()>0) getModel().setupAnim(e,0,0,e.tickCount+partial,
                     Mth.rotLerp(partial,e.yHeadRotO,e.yHeadRot)-Mth.rotLerp(partial,e.yBodyRotO,e.yBodyRot),e.getViewXRot(partial));
-            if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,false)) super.render(e,yaw,partial,pose,buffers,light);
+            follow(e,partial,pose);
+            try {if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,false)) super.render(e,yaw,partial,pose,buffers,light);}
+            finally {pose.popPose();}
         }
 
         @Override
@@ -103,7 +110,9 @@ final class WitherStormPartRenderers {
         @Override
         public void render(WitherStormTentacleEntity e,float yaw,float partial,PoseStack pose,net.minecraft.client.renderer.MultiBufferSource buffers,int light) {
             if(e.finaleEnd()>0) getModel().setupAnim(e,0,0,e.tickCount+partial,0,0);
-            if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,false)) super.render(e,yaw,partial,pose,buffers,light);
+            follow(e,partial,pose);
+            try {if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,false)) super.render(e,yaw,partial,pose,buffers,light);}
+            finally {pose.popPose();}
         }
 
         @Override
@@ -134,7 +143,9 @@ final class WitherStormPartRenderers {
         @Override
         public void render(WitherStormTentacleDevourerEntity e,float yaw,float partial,PoseStack pose,net.minecraft.client.renderer.MultiBufferSource buffers,int light) {
             if(e.finaleEnd()>0) getModel().setupAnim(e,0,0,e.tickCount+partial,0,0);
-            if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,true)) super.render(e,yaw,partial,pose,buffers,light);
+            follow(e,partial,pose);
+            try {if(!finale(e,partial,pose,buffers,getModel().root(),TEXTURE,true)) super.render(e,yaw,partial,pose,buffers,light);}
+            finally {pose.popPose();}
         }
 
         @Override

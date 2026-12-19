@@ -219,7 +219,7 @@ final class StormDebris {
             float radial=(.10f+.78f*random(key+7))/Math.max(Math.abs(x),Math.abs(y));
             float z=surface.depth(radial*x,radial*y)*(1-progress)*(1+.28f*progress);
             if(z<=0) continue;
-            float width=(float)StormBeamVolume.width(start*scale,z*scale)/scale;
+            float width=(float)StormBeamSurface.visualWidth(start*scale,z*scale)/scale;
             point.set(width*radial*x,width*radial*y,-z);
             float envelope=StormSky.smooth(t/.055f)*StormSky.smooth((1-t)/.075f);
             if(drop>0) point.fma(drop*drop*(.003f+.005f*random(key+25)),gravity);

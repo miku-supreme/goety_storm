@@ -52,6 +52,7 @@ public final class StormMinions {
     public static final String PLAIN_WITHER = "plain_wither";
     static final String LARGE="goety_storm:large";
     private static final String STAGE="goety_storm:stage46";
+    private static final String UPDATED="goety_storm:boons47";
 
     public static final int PLAIN_WITHER_LIFE_TICKS = 20 * 60 * 8;
 
@@ -165,6 +166,9 @@ public final class StormMinions {
             if(level>=3) retire(minion,MobEffects.MOVEMENT_SPEED,0);
             if(level>=4) retire(minion,MobEffects.DAMAGE_RESISTANCE,0);
         }
+        if(!tag.getBoolean(UPDATED) && minion.isAddedToWorld() && (level>=SKELETON_MAX_LEVEL || tag.getInt(STAGE)>=SKELETON_MAX_LEVEL))
+            retire(minion,GoetyEffects.IRON_HIDE.get(),0);
+        tag.putBoolean(UPDATED,true);
         tag.putInt(STAGE,stormTier?SKELETON_MAX_LEVEL+1:level);
         boolean large=level>=4;
         float before=minion.getMaxHealth();
@@ -180,11 +184,23 @@ public final class StormMinions {
             StormHorizon.refreshMinion(minion);
         }
         if(level>=5)addInfinite(minion,GoetyEffects.NECROSIS.get(),0,boss);
-        if(level>=SKELETON_MAX_LEVEL)addInfinite(minion,GoetyEffects.IRON_HIDE.get(),0,boss);
+        StormSkeletonGrowth.armor(minion.getAttribute(Attributes.ARMOR),level>=SKELETON_MAX_LEVEL);
         if(stormTier){
             addInfinite(minion,MobEffects.DAMAGE_BOOST,0,boss);
             addInfinite(minion,GoetyEffects.CHARGED.get(),0,boss);
+            syncSpeed(minion);
         }
+    }
+
+    static void syncSpeed(WitherSkeletonServant mob){
+        var data=mob.getPersistentData();
+        if(!SKELETON.equals(data.getString(KEY_MINION)) || data.getInt(STAGE)<=SKELETON_MAX_LEVEL)return;
+        var charged=mob.getEffect(GoetyEffects.CHARGED.get());
+        if(charged==null && mob.getTrueOwner() instanceof WitherStormEntity owner){
+            addInfinite(mob,GoetyEffects.CHARGED.get(),0,owner);
+            charged=mob.getEffect(GoetyEffects.CHARGED.get());
+        }
+        StormSkeletonGrowth.speed(mob.getAttribute(Attributes.MOVEMENT_SPEED),true,charged==null || charged.getAmplifier()==0);
     }
 
     private static void retire(WitherSkeletonServant mob,MobEffect effect,int highest){
@@ -200,7 +216,7 @@ public final class StormMinions {
         boolean full=owner instanceof WitherStormEntity;
         int level=full?STORM_SKELETON_LEVEL:owner instanceof CommandBlockWitherEntity early?early.getFormStage():-1;
         if(level<0)return;
-        if(!data.contains(STAGE) || data.getInt(STAGE)!=(full?SKELETON_MAX_LEVEL+1:level))
+        if(!data.getBoolean(UPDATED) || !data.contains(STAGE) || data.getInt(STAGE)!=(full?SKELETON_MAX_LEVEL+1:level))
             applySkeletonBoons(mob,owner,level,full);
     }
 
@@ -209,7 +225,7 @@ public final class StormMinions {
         if (effect == null) {
             return;
         }
-        MobEffectInstance instance = new MobEffectInstance(effect, -1, amplifier);
+        MobEffectInstance instance = new MobEffectInstance(effect, -1, amplifier, false, false, true);
         if (minion.canBeAffected(instance)) {
             minion.addEffect(instance, source);
         }

@@ -29,6 +29,10 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
     @Override
     public void render(WitherStormEntity storm, float yaw, float partial, PoseStack pose,
             net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        var shift=StormFlightView.offset(storm,partial);
+        pose.pushPose();
+        try {
+        pose.translate(shift.x,shift.y,shift.z);
         if(storm.deathPhase()>0 && !storm.doesntContainACommandBlock()) {
             if(!storm.isInvisible()) StormFinale.draw(storm,partial,pose,buffers,getModel().root(),dyingBody);
         } else super.render(storm,yaw,partial,pose,buffers,light);
@@ -53,6 +57,7 @@ public final class WitherStormRenderer extends MobRenderer<WitherStormEntity, Wi
                 }
             }
         }
+        } finally {pose.popPose();}
     }
 
     @Override

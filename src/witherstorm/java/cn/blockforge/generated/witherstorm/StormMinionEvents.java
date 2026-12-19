@@ -80,6 +80,13 @@ public final class StormMinionEvents {
         }
     }
 
+    // 在 Goety 普通优先级的充能事件之后核对，兼容原有46版存档。
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void chargeSpeed(LivingEvent.LivingTickEvent event){
+        if(event.getEntity() instanceof WitherSkeletonServant skeleton && !skeleton.level().isClientSide)
+            StormMinions.syncSpeed(skeleton);
+    }
+
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity victim = event.getEntity();

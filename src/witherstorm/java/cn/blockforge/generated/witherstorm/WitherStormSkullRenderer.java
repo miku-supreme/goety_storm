@@ -26,28 +26,38 @@ final class WitherStormSkullRenderer extends EntityRenderer<WitherStormSkullEnti
         this.shadowRadius = 0.0F;
     }
 
+    // 模型正脸是局部 -Z。只在渲染矩阵中旋转，避免与骨骼的偏航和俯仰叠加。
+    static void faceFlight(PoseStack pose, net.minecraft.world.phys.Vec3 velocity) {
+        if (velocity.lengthSqr() == 0.0D) return;
+        if (velocity.horizontalDistanceSqr() != 0.0D) {
+            pose.mulPose(Axis.YP.rotation((float) Math.atan2(-velocity.x, -velocity.z)));
+        }
+        pose.mulPose(Axis.XP.rotation((float) Math.atan2(velocity.y, velocity.horizontalDistance())));
+    }
+
     @Override
     public void render(WitherStormSkullEntity entity, float entityYaw, float partialTick,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-entityYaw));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-entity.getXRot()));
-        poseStack.translate(0.0F, -0.5F, 0.0F);
+        poseStack.translate(0.0F, 0.5F, 0.0F);
+        var velocity = entity.getDeltaMovement();
+        if (velocity.lengthSqr() == 0.0D) {
+            velocity = new net.minecraft.world.phys.Vec3(entity.xPower, entity.yPower, entity.zPower);
+        }
+        faceFlight(poseStack, velocity);
 
         poseStack.pushPose();
         poseStack.scale(1.0F, -1.0F, 1.0F);
-        poseStack.translate(0.0F, -2.0F, 0.0F);
+        poseStack.translate(0.0F, -1.0F, 0.0F);
 
-        this.model.setupAnim(entity, 0.0F, 0.0F, 0.0F, entity.getYRot(), entity.getXRot());
+        this.model.setupAnim(entity, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         this.model.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY,
                 1.0F, 1.0F, 1.0F, 1.0F);
         poseStack.popPose();
 
         poseStack.pushPose();
-        poseStack.translate(0.0F, 0.5F, 0.0F);
-        poseStack.scale(1.1F, 1.1F, 1.1F);
-        poseStack.translate(-0.5F, -0.5F, -0.5F);
+        tailFlame(poseStack);
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
                 Blocks.FIRE.defaultBlockState(), poseStack, buffer, LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY);
@@ -55,6 +65,14 @@ final class WitherStormSkullRenderer extends EntityRenderer<WitherStormSkullEnti
 
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+    }
+
+    // 正脸为 -Z，火焰的底面中心贴在 +Z 后脑面。原生火苗沿局部 +Y 生长。
+    static void tailFlame(PoseStack poseStack) {
+        poseStack.translate(0.0F,0.0F,0.5F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+        poseStack.scale(1.1F,1.1F,1.1F);
+        poseStack.translate(-0.5F,0.0F,-0.5F);
     }
 
     @Override

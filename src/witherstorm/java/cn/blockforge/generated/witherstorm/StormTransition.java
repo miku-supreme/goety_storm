@@ -26,7 +26,10 @@ final class StormTransition {
         var world=Minecraft.getInstance().level;
         if(world==null || !world.dimension().location().equals(data.dimension())) return;
         if(!data.split()) {
-            if(!data.preview()) StormVoices.formation(data.result());
+            if(!data.preview()) {
+                StormVoices.formation(data.result());
+                if(data.barId()!=null)StormBossOverlay.evolve(data.barId());
+            }
             return;
         }
         StormSky.transitionWorld(world);

@@ -6,6 +6,7 @@ license="MIT"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+logoFile="logo.png"
 authors="AutoMods"
 description='''凋灵风暴独立包（方案 A）：与 goety_supreme 同一个工程、各自出一个 jar。运行时依赖 goety_supreme，直接复用其中的仆从框架与依赖。'''
 

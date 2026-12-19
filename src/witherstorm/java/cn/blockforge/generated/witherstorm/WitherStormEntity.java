@@ -136,9 +136,11 @@ public class WitherStormEntity extends Summoned
 
     private static final EntityDataAccessor<java.util.Optional<BlockPos>> DANCE_POS=SynchedEntityData.defineId(WitherStormEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
-    private final ServerBossEvent bossEvent = new ServerBossEvent(
+    private final ServerBossEvent bossEvent = new StormBossEvent(true,
             Component.translatable("entity.goety_storm.wither_storm"),
             BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+
+    java.util.UUID stormBarId() { return bossEvent.getId(); }
 
     @Nullable StormFormation.Seat escort;
     private double orbitTime;
@@ -1154,22 +1156,6 @@ public class WitherStormEntity extends Summoned
         if (fired == 0 && this.centerHead != null) {
             this.centerHead.performRangedAttack(target, velocity);
         }
-    }
-
-    @Override
-    protected net.minecraft.world.InteractionResult mobInteract(Player player,
-            net.minecraft.world.InteractionHand hand) {
-        if (player.getItemInHand(hand).is(WitherStormMod.STORM_CORE.get())
-                && this.getTrueOwner() == player) {
-            if (!this.level().isClientSide) {
-                this.griefing = !this.griefing;
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(this.griefing
-                        ? "message.goety_storm.griefing_on"
-                        : "message.goety_storm.griefing_off"), true);
-            }
-            return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide);
-        }
-        return super.mobInteract(player, hand);
     }
 
     @Override

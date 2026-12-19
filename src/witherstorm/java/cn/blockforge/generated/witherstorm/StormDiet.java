@@ -26,8 +26,7 @@ final class StormDiet {
         return tag.contains(KEYS[index])?tag.getBoolean(KEYS[index]):index<2 || index>=5 && index<=8;
     }
     static boolean protectedItem(ItemStack stack) {
-        return stack.isEmpty() || stack.is(WitherStormMod.CONTROLLER.get()) || stack.is(WitherStormMod.CARRIER.get())
-                || stack.is(WitherStormMod.STORM_CORE.get());
+        return stack.isEmpty() || stack.is(WitherStormMod.CONTROLLER.get()) || stack.is(WitherStormMod.CARRIER.get());
     }
     static boolean containsItems(ItemStack stack) {
         CompoundTag data=stack.getTag();

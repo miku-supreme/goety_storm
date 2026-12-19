@@ -6,7 +6,7 @@
   },
   "display": {
     "icon": {
-      "item": "goety_storm:storm_core"
+      "item": "goety_storm:storm_emblem"
     },
     "title": {
       "translate": "advancement.goety_storm.root.title"

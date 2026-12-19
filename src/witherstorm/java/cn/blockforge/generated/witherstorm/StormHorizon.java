@@ -67,17 +67,20 @@ public final class StormHorizon {
         }
     }
 
-    record Transition(ResourceLocation dimension,int source,int result,Vec3 pos,float yaw,boolean split,boolean preview) {
+    record Transition(ResourceLocation dimension,int source,int result,Vec3 pos,float yaw,boolean split,boolean preview,UUID barId) {
         void write(FriendlyByteBuf b) {
             b.writeResourceLocation(dimension);b.writeVarInt(source);b.writeVarInt(result);
             b.writeDouble(pos.x);b.writeDouble(pos.y);b.writeDouble(pos.z);b.writeFloat(yaw);b.writeBoolean(split);b.writeBoolean(preview);
+            if(barId!=null)b.writeUUID(barId);
         }
         static Transition read(FriendlyByteBuf b) {
-            return new Transition(b.readResourceLocation(),b.readVarInt(),b.readVarInt(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat(),b.readBoolean(),b.readBoolean());
+            return new Transition(b.readResourceLocation(),b.readVarInt(),b.readVarInt(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat(),b.readBoolean(),b.readBoolean(),b.readableBytes()>=16?b.readUUID():null);
         }
     }
     static void transition(LivingEntity source,LivingEntity result,boolean split,boolean preview) {
-        Transition packet=new Transition(source.level().dimension().location(),source.getId(),result.getId(),source.position(),source.yBodyRot,split,preview);
+        UUID bar=!split && !preview && source instanceof CommandBlockWitherEntity && result instanceof WitherStormEntity storm
+                ?storm.stormBarId():null;
+        Transition packet=new Transition(source.level().dimension().location(),source.getId(),result.getId(),source.position(),source.yBodyRot,split,preview,bar);
         for(ServerPlayer p:((ServerLevel)source.level()).players()) if(p.distanceToSqr(source)<RANGE*RANGE)
             CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
     }

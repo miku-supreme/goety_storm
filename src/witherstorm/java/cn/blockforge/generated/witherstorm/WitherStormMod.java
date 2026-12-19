@@ -52,7 +52,7 @@ public final class WitherStormMod {
             "fake_command_block", () -> new BlockItem(FAKE_COMMAND_BLOCK.get(),
                     new Item.Properties().rarity(Rarity.EPIC)));
 
-    public static final RegistryObject<Item> STORM_CORE = ITEMS.register("storm_core", StormCoreItem::new);
+    public static final RegistryObject<Item> STORM_EMBLEM = ITEMS.register("storm_emblem", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> CONTROLLER = ITEMS.register("storm_controller", StormControllerItem::new);
 
     public static final RegistryObject<Item> WITHER_STORM_SPAWN_EGG = ITEMS.register(
@@ -71,12 +71,11 @@ public final class WitherStormMod {
     public static final RegistryObject<CreativeModeTab> STORM_TAB = TABS.register("main",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + MOD_ID + ".main"))
-                    .icon(() -> new ItemStack(WITHER_STORM_SPAWN_EGG.get()))
+                    .icon(() -> new ItemStack(STORM_EMBLEM.get()))
                     .displayItems((params, output) -> {
                         output.accept(COMMAND_BLOCK_WITHER_SPAWN_EGG.get());
                         output.accept(WITHER_STORM_SPAWN_EGG.get());
                         output.accept(MUSIC_DISC_WITHER_STORM_THEME.get());
-                        output.accept(STORM_CORE.get());
                         output.accept(CONTROLLER.get());
                         output.accept(CARRIER.get());
                         output.accept(FAKE_COMMAND_BLOCK_ITEM.get());

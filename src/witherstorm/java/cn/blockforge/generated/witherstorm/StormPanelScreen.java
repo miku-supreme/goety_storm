@@ -211,15 +211,22 @@ final class StormPanelScreen extends Screen {
         var pose=g.pose();g.flush();g.enableScissor(l+78,t+35,l+157,t+108);pose.pushPose();
         try{
             float hp=row.getFloat("max");float s=kind==0?(size>=12250?3:9):Math.min(.86f,32/Math.max(30,hp*.00125f));
-            pose.translate(117,kind==0?79:kind==2?61:66+Math.min(29,hp*.0002),90);pose.scale(s,s,-s);pose.mulPose(Axis.YP.rotationDegrees(180+20*Mth.sin((ticks+delta)*.025f)));
+            pose.translate(117,kind==0?79:kind==2?61:66+Math.min(29,hp*.0002),90);pose.scale(s,s,-s);pose.mulPose(Axis.YP.rotationDegrees(20*Mth.sin((ticks+delta)*.025f)));
             if(kind==0){
                 pose.scale(2,2,2);pose.translate(0,-1.501,0);paint(g,early,size>=5000?CommandBlockWitherRenderer.TEXTURE_CYCLOPTIC:CommandBlockWitherRenderer.TEXTURE);
                 if(size>=1000){pose.scale(1.51f,1.51f,1.51f);if(size>=12250)pose.scale(4,4,4);paint(g,matter,CommandBlockWitherBodyLayer.TEXTURE_SMALL);}
             }else{
                 core.getChild("command_block").visible=kind!=2;paint(g,core,WitherStormRenderer.TEXTURE);
                 pose.pushPose();WitherStormBodyLayer.transformBody(pose,kind==2?1000:hp,size,false,ticks+delta);paint(g,body,WitherStormRenderer.TEXTURE_OUTER);pose.popPose();
-                for(int i=-1;i<=1;i++){pose.pushPose();pose.translate(i*20,i==0?0:-10,i==0?-7:-4);pose.scale(2,2,2);paint(g,head,ResourceLocation.fromNamespaceAndPath("goety_storm","textures/entity/wither_storm_head.png"));pose.popPose();}
                 for(int i=0;i<5;i++){motion.apply(i+row.getInt("id"),ticks+delta);pose.pushPose();pose.mulPose(Axis.YP.rotationDegrees(i*72));pose.translate(0,i%2==0?7:-4,0);pose.scale(1.5f,1.5f,1.5f);paint(g,arm,WitherStormRenderer.TEXTURE_OUTER);pose.popPose();}
+                // 预览框内躯体随成长缩小，但脸不能缩到不足一像素。按预览基础比例在前景单独布置三首。
+                pose.popPose();pose.pushPose();
+                pose.translate(117,kind==2?61:66+Math.min(29,hp*.0002),90+32);
+                pose.scale(.86f,.86f,-.86f);
+                for(int i=-1;i<=1;i++){pose.pushPose();pose.translate(i*20,i==0?0:-10,i==0?-7:-4);pose.scale(2,2,2);paint(g,head,ResourceLocation.fromNamespaceAndPath("goety_storm","textures/entity/wither_storm_head.png"));
+                    head.render(pose,g.bufferSource().getBuffer(RenderType.eyes(ResourceLocation.fromNamespaceAndPath(
+                            WitherStormMod.MOD_ID,"textures/storm/wither_storm_head.png"))),0xf000f0,OverlayTexture.NO_OVERLAY);
+                    pose.popPose();}
             }
             g.flush();
         }finally{pose.popPose();g.disableScissor();}

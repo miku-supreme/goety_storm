@@ -123,7 +123,7 @@ public class CommandBlockWitherEntity extends Summoned
 
     private static final EntityDataAccessor<java.util.Optional<BlockPos>> DANCE_POS=SynchedEntityData.defineId(CommandBlockWitherEntity.class,EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
-    private final ServerBossEvent bossEvent = new ServerBossEvent(
+    private final ServerBossEvent bossEvent = new StormBossEvent(false,
             Component.translatable("entity.goety_storm.command_block_wither"),
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
 

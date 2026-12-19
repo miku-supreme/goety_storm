@@ -63,7 +63,7 @@ public final class WitherStormConfig {
         b.comment("凋灵风暴；修改后重启。比例 0.05 表示 5%，20 刻为 1 秒。","Wither Storm. Restart after editing. 0.05 means 5%; 20 ticks = 1 second.").push("wither_storm");
         BLOCK_DESTRUCTION_ENABLED=b.comment("允许地形破坏，仍受 mobGriefing 和单体开关约束。关闭不影响攻击。","Allow terrain damage, subject to mobGriefing and individual settings. Does not disable combat.","默认值 | Default: false").define("block_destruction_enabled",false);
         ANNOUNCE=b.comment("向主人发送吞噬消息，关闭不影响成长或回血。","Notify the owner when a head devours an entity. Does not affect growth or healing.","默认值 | Default: true").define("devour_message_enabled",true);
-        WITHER_BOSS_SHARED_LIMIT=b.comment("每位主人两种形态的合计上限。进化不额外占位，野生风暴不计。","Combined limit per owner. Evolution uses the same slot; wild storms do not count.","默认值 | Default: 1").defineInRange("wither_boss_shared_limit",1,1,8);
+        WITHER_BOSS_SHARED_LIMIT=b.comment("每位主人两种形态的合计上限。进化不额外占位。","Combined limit per owner. Evolution uses the same slot.","默认值 | Default: 1").defineInRange("wither_boss_shared_limit",1,1,8);
         b.comment("命令方块凋灵伤害","Command Block Wither damage").push("command_block_wither_damage");
         COMMAND_ATTACK=b.comment("基础攻击力，单位为生命点。","Base attack damage in health points.","默认值 | Default: 22.5").defineInRange("attack_damage",22.5,0.0,Float.MAX_VALUE);
         COMMAND_SKULL=b.comment("主首附加伤害占目标最大生命比例。","Main skull bonus as a fraction of target maximum health.","默认值 | Default: 0.09").defineInRange("skull_max_health_fraction",0.09,0.0,Float.MAX_VALUE);

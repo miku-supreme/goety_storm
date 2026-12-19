@@ -225,10 +225,7 @@ public class WitherStormSkullEntity extends AbstractHurtingProjectile {
             return;
         }
         Entity owner = this.getOwner();
-        boolean fromHead = owner instanceof WitherStormHeadEntity;
-        float explosionRadius = fromHead ? 6.0F
-                : (owner instanceof CommandBlockWitherEntity
-                        ? COMMAND_BLOCK_WITHER_EXPLOSION_RADIUS : 2.0F);
+        float explosionRadius = impactRadius();
 
         if (result.getType() == HitResult.Type.ENTITY) {
             Entity entityHit = ((EntityHitResult) result).getEntity();
@@ -294,6 +291,12 @@ public class WitherStormSkullEntity extends AbstractHurtingProjectile {
         cloud.setRadius(4.0F);
         cloud.setDuration(120);
         this.level().addFreshEntity(cloud);
+    }
+
+    float impactRadius() {
+        Entity owner=getOwner();
+        return owner instanceof WitherStormHeadEntity ? 6.0F
+                : (owner instanceof CommandBlockWitherEntity ? COMMAND_BLOCK_WITHER_EXPLOSION_RADIUS : 2.0F);
     }
 
     private void explode(float radius) {

@@ -18,6 +18,16 @@ abstract class StormLayers extends RenderType {
     static final RenderType[] CLOUDS = {cloud(0), cloud(1)};
     static final RenderType OUTLINE = RenderType.entityTranslucentEmissive(texture("white"), false);
 
+    // 与至高原色遮罩使用相同混合状态；CF 9933199 的同名方法是私有的。
+    static RenderType glow(ResourceLocation mask) {
+        return create("storm_servant_glow", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS,
+                256, false, true, CompositeState.builder()
+                        .setShaderState(RENDERTYPE_EYES_SHADER)
+                        .setTextureState(new TextureStateShard(mask, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setWriteMaskState(COLOR_WRITE).createCompositeState(false));
+    }
+
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "textures/storm/" + name + ".png");
     }

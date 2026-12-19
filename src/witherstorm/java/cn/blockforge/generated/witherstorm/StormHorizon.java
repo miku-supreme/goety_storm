@@ -27,8 +27,8 @@ public final class StormHorizon {
     static Set<LivingEntity> loaded(ServerLevel level){return ACTIVE.getOrDefault(level,Collections.emptySet());}
     private static final Set<ServerPlayer> WATCHING = Collections.newSetFromMap(new WeakHashMap<>());
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "6",
-            "6"::equals, "6"::equals);
+            ResourceLocation.fromNamespaceAndPath(WitherStormMod.MOD_ID, "horizon"), () -> "7",
+            "7"::equals, "7"::equals);
     private static final String VISUAL_ID="goety_storm:visual_id";
     private static final Set<ServerLevel> DIRTY=Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -85,6 +85,10 @@ public final class StormHorizon {
             CHANNEL.send(PacketDistributor.PLAYER.with(()->p),packet);
     }
     static void register() {
+        CHANNEL.messageBuilder(SkullView.class,3,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SkullView::write).decoder(SkullView::read)
+                .consumerMainThread((packet,context)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        ()->()->LegacyStormShots.receive(packet))).add();
         CHANNEL.messageBuilder(MinionView.class,2,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(MinionView::write).decoder(MinionView::read)
                 .consumerMainThread((packet,context)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -96,6 +100,44 @@ public final class StormHorizon {
                 .encoder(Snapshot::write).decoder(Snapshot::read)
                 .consumerMainThread((packet, context) -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                         () -> () -> StormSky.accept(packet))).add();
+    }
+
+    // 旧本体没有风暴弹体外观包。只在开始追踪和实际爆炸时发送，绝不重放爆炸伤害。
+    record SkullView(ResourceLocation dimension,int id,UUID uuid,int style,Vec3 position,Vec3 velocity,Vec3 power,float radius){
+        SkullView(net.minecraft.world.entity.projectile.AbstractHurtingProjectile shot,int style,float radius){
+            this(shot.level().dimension().location(),shot.getId(),shot.getUUID(),style,shot.position(),shot.getDeltaMovement(),
+                    new Vec3(shot.xPower,shot.yPower,shot.zPower),radius);
+        }
+        void write(FriendlyByteBuf b){
+            b.writeResourceLocation(dimension);b.writeVarInt(id);b.writeUUID(uuid);b.writeByte(style);
+            b.writeDouble(position.x);b.writeDouble(position.y);b.writeDouble(position.z);
+            b.writeDouble(velocity.x);b.writeDouble(velocity.y);b.writeDouble(velocity.z);
+            b.writeDouble(power.x);b.writeDouble(power.y);b.writeDouble(power.z);b.writeFloat(radius);
+        }
+        static SkullView read(FriendlyByteBuf b){
+            return new SkullView(b.readResourceLocation(),b.readVarInt(),b.readUUID(),b.readUnsignedByte(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),
+                    new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readFloat());
+        }
+    }
+    private static int skullStyle(net.minecraft.world.entity.Entity e){
+        if(e instanceof WitherStormSkullEntity)return 7;
+        return e instanceof cn.blockforge.generated.goetysupreme.entity.EnhancedWitherSkull
+                && e.getPersistentData().getBoolean("goety_storm:side_skull")?8:0;
+    }
+    @SubscribeEvent public static void skullStart(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event){
+        if(!(event.getTarget() instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile shot)
+                || !(event.getEntity() instanceof ServerPlayer player) || SupremeFeatures.SKULL_FX)return;
+        int style=skullStyle(shot);
+        if(style!=0)CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new SkullView(shot,style,0));
+    }
+    @SubscribeEvent public static void skullImpact(net.minecraftforge.event.level.ExplosionEvent.Detonate event){
+        if(!(event.getLevel() instanceof ServerLevel) || SupremeFeatures.SKULL_FX
+                || !(event.getExplosion().getDirectSourceEntity() instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile shot))return;
+        int style=skullStyle(shot);
+        if(style==0)return;
+        float radius=shot instanceof WitherStormSkullEntity storm?storm.impactRadius():
+                ((cn.blockforge.generated.goetysupreme.entity.EnhancedWitherSkull)shot).explosionPower();
+        if(radius>0)CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->shot),new SkullView(shot,style,radius));
     }
 
     record MinionView(int id,UUID uuid,boolean skeleton,boolean large){

@@ -1,8 +1,9 @@
 {
+  "advancement": "goety_supreme:knowledge/wither_storm",
   "name": "风暴养成",
   "icon": "goety_storm:storm_controller",
   "category": "goety:supreme/forbidden",
-  "read_by_default": true,
+  "read_by_default": false,
   "pages": [
     {"type":"patchouli:text","title":"风暴养成","text":"在你尝试创造出命令方块凋灵时，你发现这种天灾造物不仅会尝试吸收掉落物或者方块升级，也会尝试吸收主人或者敌人的灵魂能量长大。$(br2)吸收主人的灵魂能量效率十分缓慢，但是它能够将敌人的灵魂能量的一部分转为自己的成长值，于是你想到了一个充满灵魂能量的生物。。。"},
     {"type":"patchouli:text","text":"它源源不断的成长，成长，成长，并且从来没有落地的迹象。$(br2)还在成长阶段的它需要小心保护，任意魔法伤害都可能提前湮灭这只可怕的造物于摇篮之中。"},

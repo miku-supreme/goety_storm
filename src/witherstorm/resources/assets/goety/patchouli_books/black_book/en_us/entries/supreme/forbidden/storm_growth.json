@@ -1,8 +1,9 @@
 {
+  "advancement": "goety_supreme:knowledge/wither_storm",
   "name": "Raising the Storm",
   "icon": "goety_storm:storm_controller",
   "category": "goety:supreme/forbidden",
-  "read_by_default": true,
+  "read_by_default": false,
   "pages": [
     {"type":"patchouli:text","title":"Raising the Storm","text":"In creating a Command Block Wither, you learn that it feeds on more than loose items and blocks. It draws Soul Energy from master and foe alike.$(br2)It draws very little from you, but can turn a share of its enemies' Soul Energy into growth. A creature brimming with Soul Energy comes to mind..."},
     {"type":"patchouli:text","text":"It grows and grows and grows, never once touching the ground.$(br2)Guard it well in its infancy. A single magical blow could put an early end to this terrible creation."},

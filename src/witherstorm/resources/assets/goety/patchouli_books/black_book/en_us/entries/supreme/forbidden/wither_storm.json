@@ -1,8 +1,9 @@
 {
+  "advancement": "goety_supreme:knowledge/wither_storm",
   "name": "Wither Storm",
   "icon": "goety_storm:textures/gui/wither_storm_icon.png",
   "category": "goety:supreme/forbidden",
-  "read_by_default": true,
+  "read_by_default": false,
   "pages": [
     {
       "type": "patchouli:text",

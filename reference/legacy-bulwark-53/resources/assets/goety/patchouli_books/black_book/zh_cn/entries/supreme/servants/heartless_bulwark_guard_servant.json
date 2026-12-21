@@ -1,0 +1,24 @@
+{
+  "advancement": "goety:goety/read_bygone_scroll",
+  "name": "无心盾卫（仆从）",
+  "icon": "goety_supreme:heartless_bulwark_guard_focus",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些强大的盾卫精英们举着巨大的盾牌，守卫着一方。现如今他们为你戍卫。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:heartless_bulwark_guard_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_heartless_bulwark_guard"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以使用$(item)诅咒金属锭$()为你的盾卫修复盾牌，也可以使用$(item)骨头$()来为其回血。"
+    }
+  ]
+}

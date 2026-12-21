@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_heartless_guard": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:heartless_bulwark_guard_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.heartless_bulwark_guard.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.heartless_bulwark_guard.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_heartless_guard"
+    ]
+  ]
+}

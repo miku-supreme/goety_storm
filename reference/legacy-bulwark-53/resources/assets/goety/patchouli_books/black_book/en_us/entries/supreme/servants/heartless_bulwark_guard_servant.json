@@ -1,0 +1,24 @@
+{
+  "advancement": "goety:goety/read_bygone_scroll",
+  "name": "Heartless Bulwark Guard Servant",
+  "icon": "goety_supreme:heartless_bulwark_guard_focus",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With their great shields raised, these elite guards once stood watch over their own territory. Now they stand guard for you."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:heartless_bulwark_guard_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_heartless_bulwark_guard"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Use $(item)Cursed Metal Ingots$() to repair your guards' shields and $(item)Bones$() to heal the guards themselves."
+    }
+  ]
+}

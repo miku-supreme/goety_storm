@@ -1,0 +1,22 @@
+{
+  "name": "Heartless Bulwark Guard",
+  "icon": "goety_supreme:heartless_token",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The vanguard of the Heartless Warlord stands watch near the outposts. These guards are stronger and more dangerous than the Vanguards you know.$(br2)Their shields can withstand more punishment, and once those shields break, the guards will charge. Tread carefully."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:heartless_bulwark_guard",
+      "text": "A single blow from an axe can shatter their shields."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:heartless_token",
+      "title": "Heartless Token",
+      "text": "Carried by the Heartless Warlord's elite troops, this token represents the honor of the Heartless. You can use it to summon elite troops of your own."
+    }
+  ]
+}

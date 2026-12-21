@@ -1,0 +1,145 @@
+package cn.blockforge.generated.goetysupreme.spell;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+import com.Polarice3.Goety.api.magic.SpellType;
+import com.Polarice3.Goety.common.enchantments.ModEnchantments;
+import com.Polarice3.Goety.common.magic.SpellStat;
+import com.Polarice3.Goety.config.SpellConfig;
+import com.Polarice3.Goety.init.ModSounds;
+import com.Polarice3.Goety.utils.BlockFinder;
+import com.Polarice3.Goety.utils.CuriosFinder;
+import com.Polarice3.Goety.utils.MobUtil;
+import com.Polarice3.Goety.utils.WandUtil;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.phys.Vec3;
+
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.entity.HeartlessBulwarkGuardServant;
+import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
+
+public final class BulwarkGuardSummonSpell extends SupremeSummonSpell {
+    @Override
+    public int defaultSoulCost() {
+        return SpellConfig.VanguardCost.get();
+    }
+
+    @Override
+    public int defaultCastDuration() {
+        return SpellConfig.VanguardDuration.get();
+    }
+
+    @Override
+    public int SummonDownDuration() {
+        return SpellConfig.VanguardSummonDown.get();
+    }
+
+    @Override
+    public int defaultSpellCooldown() {
+        return SpellConfig.VanguardCoolDown.get();
+    }
+
+    @Override
+    public SpellType getSpellType() {
+        return SpellType.NETHER;
+    }
+
+    @Override
+    public SoundEvent CastingSound() {
+        return null;
+    }
+
+    @Override
+    public SoundEvent loopSound(LivingEntity caster) {
+        return ModSounds.VANGUARD_SPELL.get();
+    }
+
+    @Override
+    public Predicate<LivingEntity> summonPredicate() {
+        return living -> living instanceof HeartlessBulwarkGuardServant;
+    }
+
+    @Override
+    public int summonLimit() {
+        return SpellConfig.VanguardLimit.get();
+    }
+
+    @Override
+    public List<Enchantment> acceptedEnchantments() {
+        List<Enchantment> enchantments = new ArrayList<>();
+        enchantments.add(ModEnchantments.POTENCY.get());
+        enchantments.add(ModEnchantments.DURATION.get());
+        return enchantments;
+    }
+
+    @Override
+    public void commonResultHit(ServerLevel level, LivingEntity caster) {
+        for (int i = 0; i < level.getRandom().nextInt(35) + 10; ++i) {
+            level.sendParticles(com.Polarice3.Goety.client.particles.ModParticleTypes.LICH.get(),
+                    caster.getX(), caster.getEyeY(), caster.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+        this.playSound(level, caster, ModSounds.VANGUARD_SUMMON.get());
+    }
+
+    @Override
+    public void summon(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
+        int potency = stats.getPotency();
+        int duration = stats.getDuration();
+        if (WandUtil.enchantedFocus(caster)) {
+            potency += WandUtil.getPotencyLevel(caster);
+            duration += WandUtil.getLevels(ModEnchantments.DURATION.get(), caster) + 1;
+        }
+        boolean witherHelmet = cn.blockforge.generated.goetysupreme.util.WitherWarlordHelmetEffects
+                .wearingHelmInHeadSlot(caster);
+        int count = witherHelmet ? 5 : 2;
+        Direction direction = caster.getDirection();
+        Vec3 base = caster.position();
+        for (int i = 0; i < count; i++) {
+            HeartlessBulwarkGuardServant servant =
+                    ModEntityTypes.HEARTLESS_BULWARK_GUARD_SERVANT.get().create(level);
+            if (servant == null) {
+                continue;
+            }
+            servant.setTrueOwner(caster);
+            // 用户口径（2026-12-13）：五只阵列相邻距离 +0.5 格（原来相邻 1.0 格 → 1.5 格）；
+            // 其它数量（没戴凋灵战盔时的 2 只）保持原来的 1.0 格间距不变。
+            double spacing = count == 5 ? 1.5D : 1.0D;
+            double offset = (i - (count - 1) / 2.0D) * spacing;
+            Vec3 position = new Vec3(
+                    base.x + 2.0D * direction.getStepX() + offset * direction.getStepZ(),
+                    base.y,
+                    base.z + 2.0D * direction.getStepZ() + offset * direction.getStepX());
+            if (!level.noCollision(servant, servant.getBoundingBox().move(position))) {
+                BlockPos safe = BlockFinder.SummonRadius(caster.blockPosition(), servant, level);
+                position = Vec3.atCenterOf(safe);
+            }
+            servant.moveTo(position.x, position.y, position.z, caster.getYRot(), 0.0F);
+            MobUtil.moveDownToGround(servant);
+            servant.setPersistenceRequired();
+            servant.setLimitedLife(MobUtil.getSummonLifespan(level) * duration);
+            this.buffSummon(caster, servant, potency);
+            servant.finalizeSpawn(level, level.getCurrentDifficultyAt(caster.blockPosition()),
+                    MobSpawnType.MOB_SUMMONED, null, null);
+            servant.setYHeadRot(caster.getYHeadRot());
+            servant.setYRot(caster.getYRot());
+            this.SummonSap(caster, servant);
+            this.setTarget(caster, servant);
+            if (level.addFreshEntity(servant)) {
+                this.uponSummon(level, caster, wandStack, servant);
+                this.summonAdvancement(caster, servant);
+            }
+        }
+        this.SummonDown(caster);
+        this.playSound(level, caster, ModSounds.VANGUARD_SUMMON.get());
+    }
+}

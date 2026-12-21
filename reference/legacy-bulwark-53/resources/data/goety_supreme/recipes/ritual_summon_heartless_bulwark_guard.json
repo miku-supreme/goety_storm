@@ -1,0 +1,17 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon_tamed",
+  "craftType": "expert_nether",
+  "activation_item": {"item": "goety_supreme:heartless_token"},
+  "entity_to_summon": "goety_supreme:heartless_bulwark_guard_servant",
+  "research": "bygone",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    {"item": "minecraft:shield"},
+    {"item": "minecraft:netherite_scrap"},
+    {"item": "minecraft:bone"},
+    {"item": "minecraft:coal"}
+  ],
+  "result": {"item": "goety:jei_dummy/none"}
+}

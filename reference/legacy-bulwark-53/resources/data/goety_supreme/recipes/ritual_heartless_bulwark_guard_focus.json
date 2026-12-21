@@ -1,0 +1,20 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "expert_nether",
+  "activation_item": {"item": "goety:vanguard_focus"},
+  "research": "bygone",
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    {"item": "goety_supreme:wither_warlord_helmet"},
+    {"item": "minecraft:netherite_scrap"},
+    {"item": "minecraft:netherite_scrap"},
+    {"item": "minecraft:coal"},
+    {"item": "goety_supreme:heartless_token"},
+    {"item": "goety_supreme:heartless_token"},
+    {"item": "goety:cursed_ingot"},
+    {"item": "goety:cursed_ingot"}
+  ],
+  "result": {"item": "goety_supreme:heartless_bulwark_guard_focus", "count": 1}
+}

@@ -1,0 +1,22 @@
+{
+  "name": "无心盾卫",
+  "icon": "goety_supreme:heartless_token",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "无心督军的先头部队，驻守在哨塔附近。他们比你所认识的先锋更加强壮，也更加具有威胁性。$(br2)他们的盾牌可以承受更高伤害，并且盾牌破裂之后还会发起冲锋，需要谨慎对待。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:heartless_bulwark_guard",
+      "text": "你可以用斧头直接破坏他们的盾牌"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:heartless_token",
+      "title": "无心令牌",
+      "text": "无心督军的精英部队所携带的令牌，代表着无心阵营的荣耀，你可以用其来召唤属于你的精英部队。"
+    }
+  ]
+}

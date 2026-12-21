@@ -133,7 +133,11 @@ final class StormPanel {
             if(selected.equals(mob.getUUID())){
                 row.putInt("x",mob.getBlockX());row.putInt("y",mob.getBlockY());row.putInt("z",mob.getBlockZ());
                 row.putInt("armor",mob.getArmorValue());row.putInt("tough",(int)mob.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-                row.putInt("sk",StormMinions.skeletonCount(p.serverLevel(),mob));row.putInt("cap",kind==2?StormMinions.SKELETON_LIMIT_SPLIT:kind==1?StormMinions.SKELETON_LIMIT_WITHER_STORM:StormMinions.SKELETON_LIMIT_COMMAND_BLOCK_WITHER);
+                int sk=StormMinions.skeletonCount(p.serverLevel(),mob),vg=StormMinions.vanguardCount(p.serverLevel(),mob);
+                int limit=kind==2?StormMinions.SKELETON_LIMIT_SPLIT:kind==1?StormMinions.SKELETON_LIMIT_WITHER_STORM:StormMinions.SKELETON_LIMIT_COMMAND_BLOCK_WITHER;
+                var quota=StormFormationQuota.plan(row.getInt("phase"),limit,kind!=0,kind==2,sk,vg);
+                row.putInt("sk",sk);row.putInt("cap",quota.skeletonCap());
+                row.putInt("vg",vg);row.putInt("vgCap",quota.vanguardCap());
                 row.putInt("soul",mob.getPersistentData().getInt("StormOwnerSoulPool"));
                 for(int i=0;i<StormOrders.FLAGS.length;i++) if(o.supports(i)) row.putBoolean(StormOrders.FLAGS[i],o.enabled(i));
             }

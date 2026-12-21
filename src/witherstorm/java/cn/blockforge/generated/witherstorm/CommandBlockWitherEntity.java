@@ -772,6 +772,10 @@ public class CommandBlockWitherEntity extends Summoned
         if(!this.level().addFreshEntity(storm)) return false;
         storm.awardFullGrowthAdvancement();
         StormHorizon.transition(this,storm,false,false);
+        for(StormVanguard guard:serverLevelGuards()){
+            guard.setTrueOwner(storm);
+            StormMinions.refreshVanguard(guard);
+        }
         for (WitherSkeletonServant servant : this.level().getEntitiesOfClass(
                 WitherSkeletonServant.class, this.getBoundingBox().inflate(256.0D))) {
             if (servant.isAlive() && servant.getTrueOwner() == this) {
@@ -781,6 +785,13 @@ public class CommandBlockWitherEntity extends Summoned
         this.grow(0);
         this.discard();
         return true;
+    }
+
+    private java.util.List<StormVanguard> serverLevelGuards(){
+        java.util.List<StormVanguard> result=new java.util.ArrayList<>();
+        if(level() instanceof ServerLevel server)server.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(StormVanguard.class),
+                v->v.isAlive() && getUUID().equals(v.getOwnerId()) && StormMinions.VANGUARD.equals(v.getPersistentData().getString(StormMinions.KEY_MINION)),result);
+        return result;
     }
 
     private Vec3 pullVector(Entity target, double eyeY, double factor) {

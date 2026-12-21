@@ -68,6 +68,10 @@ public final class StormMinionEvents {
             StormMinions.refreshGrowth(skeleton);
             StormSkeletonFollowGoal.attach(skeleton, skeleton.getTrueOwner());
             StormSkeletonTargetGoal.attach(skeleton, skeleton.getTrueOwner());
+        } else if(entity instanceof StormVanguard guard){
+            StormMinions.refreshVanguard(guard);
+            StormSkeletonFollowGoal.attach(guard,guard.getTrueOwner());
+            StormSkeletonTargetGoal.attach(guard,guard.getTrueOwner());
         }
         int life = data.getInt(StormMinions.KEY_LIFE);
         if (life <= 0) {
@@ -85,6 +89,8 @@ public final class StormMinionEvents {
     public static void chargeSpeed(LivingEvent.LivingTickEvent event){
         if(event.getEntity() instanceof WitherSkeletonServant skeleton && !skeleton.level().isClientSide)
             StormMinions.syncSpeed(skeleton);
+        else if(event.getEntity() instanceof StormVanguard guard && !guard.level().isClientSide)
+            StormMinions.syncSpeed(guard);
     }
 
     @SubscribeEvent

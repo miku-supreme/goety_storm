@@ -11,6 +11,10 @@ final class StormMinionClient {
         if(level==null)return;
         var entity=level.getEntity(view.id());
         if(entity==null || !entity.getUUID().equals(view.uuid()))return;
+        if(entity instanceof StormVanguard){
+            entity.getPersistentData().putString(StormMinions.KEY_MINION,StormMinions.VANGUARD);
+            return;
+        }
         if(view.skeleton()?!(entity instanceof WitherSkeletonServant):!(entity instanceof WitherServant))return;
         var tag=entity.getPersistentData();
         tag.putString(StormMinions.KEY_MINION,view.skeleton()?StormMinions.SKELETON:StormMinions.PLAIN_WITHER);

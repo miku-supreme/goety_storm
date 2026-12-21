@@ -49,6 +49,7 @@ public final class StormMinions {
     public static final String KEY_NO_BOON = "goety_storm:no_boon";
 
     public static final String SKELETON = "skeleton";
+    static final String VANGUARD="storm_vanguard";
     public static final String PLAIN_WITHER = "plain_wither";
     static final String LARGE="goety_storm:large";
     private static final String STAGE="goety_storm:stage46";
@@ -106,13 +107,16 @@ public final class StormMinions {
         if (boss instanceof WitherStormEntity storm && storm.doesntContainACommandBlock()) {
             limit = SKELETON_LIMIT_SPLIT;
         }
-        int allowed = Math.min(count, limit - owned.size());
+        var plan=StormFormationQuota.plan(count,limit,stormTier,limit==SKELETON_LIMIT_SPLIT,owned.size(),vanguardCount(level,boss));
+        int allowed=plan.skeletons()+plan.vanguards();
         if (allowed <= 0) {
             return;
         }
         for (int index = 0; index < allowed; ++index) {
-            WitherSkeletonServant minion = new WitherSkeletonServant(
-                    ModEntityType.WITHER_SKELETON_SERVANT.get(), level);
+            boolean guard=index<plan.vanguards();
+            com.Polarice3.Goety.common.entities.ally.Summoned minion = guard ? WitherStormEntities.STORM_VANGUARD.get().create(level)
+                    : new WitherSkeletonServant(ModEntityType.WITHER_SKELETON_SERVANT.get(),level);
+            if(minion==null)continue;
             double angle = index * Mth.TWO_PI / allowed + level.random.nextDouble() * 0.8D;
             double spawnX = boss.getX() + Mth.cos((float) angle) * 3.0D;
             double spawnZ = boss.getZ() + Mth.sin((float) angle) * 3.0D;
@@ -121,11 +125,13 @@ public final class StormMinions {
             minion.setTrueOwner(boss);
             minion.setLimitedLife(cn.blockforge.generated.goetysupreme.util.ServantLimits.SUMMONED_LIFESPAN_TICKS);
             minion.setPersistenceRequired();
-            mark(minion, SKELETON, 0);
+            mark(minion, guard?VANGUARD:SKELETON, 0);
             minion.finalizeSpawn(level, level.getCurrentDifficultyAt(minion.blockPosition()),
                     MobSpawnType.TRIGGERED, null, null);
-            applySkeletonBoons(minion, boss, gearLevel, stormTier);
-            applySkeletonGear(minion, boss, gearLevel, stormTier);
+            if(minion instanceof WitherSkeletonServant skeleton){
+                applySkeletonBoons(skeleton, boss, gearLevel, stormTier);
+                applySkeletonGear(skeleton, boss, gearLevel, stormTier);
+            }else if(minion instanceof StormVanguard vanguard)refreshVanguard(vanguard);
             minion.setFollowing();
             setFollowRange(minion, boss);
             StormSkeletonFollowGoal.attach(minion, boss);
@@ -138,6 +144,28 @@ public final class StormMinions {
     }
 
     static int skeletonCount(ServerLevel level,LivingEntity boss){return ownedServants(level,boss).size();}
+    static int vanguardCount(ServerLevel level,LivingEntity boss){
+        List<StormVanguard> guards=new ArrayList<>();
+        level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(StormVanguard.class),
+                v->v.isAlive() && boss.getUUID().equals(v.getOwnerId()) && VANGUARD.equals(v.getPersistentData().getString(KEY_MINION)),guards);
+        return guards.size();
+    }
+    static void refreshVanguard(StormVanguard mob){
+        var data=mob.getPersistentData();if(!VANGUARD.equals(data.getString(KEY_MINION)))return;
+        var boss=mob.getTrueOwner();boolean full=boss instanceof WitherStormEntity;
+        int level=full?STORM_SKELETON_LEVEL:boss instanceof CommandBlockWitherEntity early?early.getFormStage():-1;
+        if(level<0)return;
+        int stage=full?SKELETON_MAX_LEVEL+1:level;
+        if(data.contains(STAGE) && data.getInt(STAGE)==stage)return;
+        float before=mob.getMaxHealth();
+        StormSkeletonGrowth.apply(level,mob.getAttribute(Attributes.ATTACK_DAMAGE),mob.getAttribute(Attributes.MOVEMENT_SPEED),null);
+        StormSkeletonGrowth.vanguardHealth(mob.getAttribute(Attributes.MAX_HEALTH),level);
+        StormSkeletonGrowth.armor(mob.getAttribute(Attributes.ARMOR),level>=SKELETON_MAX_LEVEL);
+        if(mob.getMaxHealth()!=before)mob.setHealth(Math.min(mob.getMaxHealth(),mob.getHealth()+Math.max(0,mob.getMaxHealth()-before)));
+        if(level>=5)addInfinite(mob,GoetyEffects.NECROSIS.get(),0,boss);
+        data.putInt(STAGE,stage);
+        if(full){addInfinite(mob,MobEffects.DAMAGE_BOOST,0,boss);addInfinite(mob,GoetyEffects.CHARGED.get(),0,boss);syncSpeed(mob);}
+    }
     private static List<WitherSkeletonServant> ownedServants(ServerLevel level, LivingEntity boss) {
         if (boss instanceof WitherStormEntity storm && storm.doesntContainACommandBlock()) {
             // 护卫可能远离留在战场的骷髅。每轮按直属召唤者统计本维度已加载个体，不按玩家合并。
@@ -192,9 +220,9 @@ public final class StormMinions {
         }
     }
 
-    static void syncSpeed(WitherSkeletonServant mob){
+    static void syncSpeed(com.Polarice3.Goety.common.entities.ally.Summoned mob){
         var data=mob.getPersistentData();
-        if(!SKELETON.equals(data.getString(KEY_MINION)) || data.getInt(STAGE)<=SKELETON_MAX_LEVEL)return;
+        if(!(SKELETON.equals(data.getString(KEY_MINION)) || VANGUARD.equals(data.getString(KEY_MINION))) || data.getInt(STAGE)<=SKELETON_MAX_LEVEL)return;
         var charged=mob.getEffect(GoetyEffects.CHARGED.get());
         if(charged==null && mob.getTrueOwner() instanceof WitherStormEntity owner){
             addInfinite(mob,GoetyEffects.CHARGED.get(),0,owner);
@@ -375,7 +403,7 @@ public final class StormMinions {
         boss.playSound(SoundEvents.WITHER_SPAWN, 1.0F, 1.4F);
     }
 
-    private static void setFollowRange(WitherSkeletonServant minion, LivingEntity boss) {
+    private static void setFollowRange(LivingEntity minion, LivingEntity boss) {
         AttributeInstance followRange = minion.getAttribute(Attributes.FOLLOW_RANGE);
         if (followRange != null) {
             followRange.setBaseValue(StormSkeletonFollowGoal.followRangeFor(boss));

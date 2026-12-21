@@ -20,6 +20,10 @@ final class StormSkeletonGrowth {
         if(health!=null)modify(health,HEALTH,level>=4?30-health.getBaseValue():0,AttributeModifier.Operation.ADDITION);
     }
 
+    static void vanguardHealth(AttributeInstance health,int level){
+        modify(health,HEALTH,level>=4?10:0,AttributeModifier.Operation.ADDITION);
+    }
+
     static void armor(AttributeInstance attr,boolean unlocked){
         modify(attr,ARMOR,unlocked?4:0,AttributeModifier.Operation.ADDITION);
     }

@@ -54,6 +54,8 @@ public final class WitherStormMod {
 
     public static final RegistryObject<Item> STORM_EMBLEM = ITEMS.register("storm_emblem", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> CONTROLLER = ITEMS.register("storm_controller", StormControllerItem::new);
+    public static final RegistryObject<Item> VANGUARD_FOCUS = ITEMS.register("storm_vanguard_focus",
+            () -> new com.Polarice3.Goety.common.items.magic.MagicFocus(new StormVanguardSpell()));
 
     public static final RegistryObject<Item> WITHER_STORM_SPAWN_EGG = ITEMS.register(
             "wither_storm_spawn_egg", WitherStormSpawnEgg::new);
@@ -77,6 +79,7 @@ public final class WitherStormMod {
                         output.accept(WITHER_STORM_SPAWN_EGG.get());
                         output.accept(MUSIC_DISC_WITHER_STORM_THEME.get());
                         output.accept(CONTROLLER.get());
+                        output.accept(VANGUARD_FOCUS.get());
                         output.accept(CARRIER.get());
                         output.accept(FAKE_COMMAND_BLOCK_ITEM.get());
                         ItemStack superWeaponBook = EnchantedBookItem.createForEnchantment(

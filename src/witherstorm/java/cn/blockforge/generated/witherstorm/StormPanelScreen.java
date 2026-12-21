@@ -106,7 +106,7 @@ final class StormPanelScreen extends Screen {
         label(g,163,55,123,status(row),0xffa1ecde);
         label(g,163,70,123,tr("armor",row.getInt("armor"),row.getInt("tough")),0xffe1d6f5);
         label(g,163,85,123,tr("near",row.getInt("distance")),0xffe1d6f5);
-        label(g,163,99,123,tr("minion",row.getInt("sk"),row.getInt("cap")),0xffe1d6f5);
+        label(g,163,99,123,tr("minion",row.getInt("sk"),row.getInt("cap"),row.getInt("vg"),row.getInt("vgCap")),0xffe1d6f5);
         line(g,114,tr("health",Math.round(row.getFloat("hp")),Math.round(row.getFloat("max"))));
         bar(g,125,row.getFloat("hp")/Math.max(1,row.getFloat("max")),0xffc9547c);
         line(g,133,kind==2?tr("fixed",size):next==0?tr("ready",size):tr("growth",size,next,next-size));

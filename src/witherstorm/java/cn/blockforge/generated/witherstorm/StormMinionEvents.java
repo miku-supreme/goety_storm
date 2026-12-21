@@ -36,6 +36,14 @@ public final class StormMinionEvents {
     private StormMinionEvents() {
     }
 
+    @SubscribeEvent
+    public static void vanguardResistance(net.minecraftforge.event.entity.living.LivingDamageEvent event){
+        if(event.getEntity() instanceof StormVanguard guard && !guard.level().isClientSide){
+            float reduction=guard.blackIronReduction(event.getSource());
+            if(reduction>0F)event.setAmount(Math.max(0F,event.getAmount()-event.getAmount()*reduction));
+        }
+    }
+
     @SubscribeEvent public static void size(net.minecraftforge.event.entity.EntityEvent.Size event){
         if(!(event.getEntity() instanceof WitherSkeletonServant skeleton))return;
         var tag=skeleton.getPersistentData();

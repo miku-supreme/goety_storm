@@ -11,6 +11,10 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.sounds.SoundEvents;
 import cn.blockforge.generated.goetysupreme.util.MagicDamage;
+import com.Polarice3.Goety.common.effects.GoetyEffects;
+import com.Polarice3.Goety.common.items.ModItems;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.ArmorItem;
 
 /** 风暴先锋：沿用盾卫仆从战斗、修盾、归属与同步逻辑，使用独立的旧版骨架。 */
 public final class StormVanguard extends AbstractBulwarkGuard {
@@ -50,7 +54,30 @@ public final class StormVanguard extends AbstractBulwarkGuard {
             setHealth(hp);
         }
     }
+    @Override protected void onBulwarkHit(LivingEntity target){
+        super.onBulwarkHit(target);
+        var effect=GoetyEffects.SAPPED.get();
+        var active=target.getEffect(effect);
+        if(active!=null && (active.isInfiniteDuration() || active.getAmplifier()>1 || active.getDuration()>120))return;
+        int ticks=active==null?60:Math.min(120,Math.max(60,active.getDuration())+20);
+        target.addEffect(new MobEffectInstance(effect,ticks,active==null?0:1),this);
+    }
+
+    /** 对齐 Goety ModEvents.getReducedDamage 的标签优先级和逐件比例，仅读黑铁套而非自身护甲。 */
+    float blackIronReduction(DamageSource source){
+        int stage=StormMinions.vanguardStage(this);
+        if(stage<5)return 0F;
+        boolean magic=source.is(DamageTypeTags.WITCH_RESISTANT_TO);
+        if(magic?stage<7:!source.is(DamageTypeTags.IS_EXPLOSION))return 0F;
+        float divisor=magic?25F:10F;
+        return ((ArmorItem)ModItems.BLACK_IRON_HELMET.get()).getDefense()/divisor
+                +((ArmorItem)ModItems.BLACK_IRON_CHESTPLATE.get()).getDefense()/divisor
+                +((ArmorItem)ModItems.BLACK_IRON_LEGGINGS.get()).getDefense()/divisor
+                +((ArmorItem)ModItems.BLACK_IRON_BOOTS.get()).getDefense()/divisor;
+    }
     @Override public boolean hurt(DamageSource source,float amount){
+        // 完全免疫的爆炸不触发格挡、扣层或开启新的保护窗口。
+        if(source.is(DamageTypeTags.IS_EXPLOSION) && blackIronReduction(source)>=1F)return false;
         if(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || MagicDamage.isMagic(source)
                 || source.is(DamageTypeTags.IS_FIRE))return super.hurt(source,amount);
         if(level().getGameTime()<nextBlock)return false;

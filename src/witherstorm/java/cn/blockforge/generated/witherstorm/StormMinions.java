@@ -150,6 +150,10 @@ public final class StormMinions {
                 v->v.isAlive() && boss.getUUID().equals(v.getOwnerId()) && VANGUARD.equals(v.getPersistentData().getString(KEY_MINION)),guards);
         return guards.size();
     }
+    static int vanguardStage(StormVanguard mob){
+        var data=mob.getPersistentData();
+        return VANGUARD.equals(data.getString(KEY_MINION))?data.getInt(STAGE):0;
+    }
     static void refreshVanguard(StormVanguard mob){
         var data=mob.getPersistentData();if(!VANGUARD.equals(data.getString(KEY_MINION)))return;
         var boss=mob.getTrueOwner();boolean full=boss instanceof WitherStormEntity;

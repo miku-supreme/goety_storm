@@ -11,6 +11,11 @@ public final class WitherStormEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, WitherStormMod.MOD_ID);
 
+    public static final RegistryObject<EntityType<StormVanguard>> STORM_VANGUARD =
+            ENTITY_TYPES.register("storm_vanguard", () -> EntityType.Builder
+                    .<StormVanguard>of(StormVanguard::new, MobCategory.MONSTER)
+                    .sized(1.0F,3.0F).clientTrackingRange(10).build("storm_vanguard"));
+
     public static final RegistryObject<EntityType<WitherStormEntity>> WITHER_STORM =
             ENTITY_TYPES.register("wither_storm", () -> EntityType.Builder
                     .of(WitherStormEntity::new, MobCategory.MONSTER)

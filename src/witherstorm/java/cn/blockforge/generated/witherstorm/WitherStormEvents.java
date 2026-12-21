@@ -44,6 +44,7 @@ public final class WitherStormEvents {
 
         @SubscribeEvent
         public static void registerAttributes(EntityAttributeCreationEvent event) {
+            event.put(WitherStormEntities.STORM_VANGUARD.get(),StormVanguard.createAttributes().build());
             event.put(WitherStormEntities.WITHER_STORM.get(),
                     WitherStormEntity.createAttributes().build());
             event.put(WitherStormEntities.COMMAND_BLOCK_WITHER.get(),
@@ -65,6 +66,7 @@ public final class WitherStormEvents {
 
         @SubscribeEvent
         public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+            event.registerLayerDefinition(StormVanguardModel.LAYER_LOCATION,StormVanguardModel::createBodyLayer);
             event.registerLayerDefinition(WitherStormModel.LAYER, WitherStormModel::createBodyLayer);
             event.registerLayerDefinition(WitherStormBodyModel.LAYER, WitherStormBodyModel::createBodyLayer);
             event.registerLayerDefinition(WitherStormHeadModel.LAYER, WitherStormHeadModel::createBodyLayer);
@@ -85,6 +87,7 @@ public final class WitherStormEvents {
         @SubscribeEvent
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+            event.registerEntityRenderer(WitherStormEntities.STORM_VANGUARD.get(),StormVanguardRenderer::new);
             event.registerEntityRenderer((EntityType) WitherStormEntities.WITHER_STORM.get(),
                     WitherStormRenderer::new);
             event.registerEntityRenderer(
